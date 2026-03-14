@@ -1,0 +1,215 @@
+# Copyright 2024 SD-SCADA Authors
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# Scenario: Mixed cyber-physical system combining robotic arm control,
+# AMR fleet management, and smart grid operations.
+# Stress-tests the scheduler with heterogeneous deadline requirements,
+# diverse resource demands, and cross-domain task interactions.
+# All other parameters inherited from default.yaml.
+
+_base_: "default.yaml"
+
+experiment:
+  name: "scenario_mixed_cps"
+
+workload:
+  type: "mixed_cps"
+  num_task_types: 20
+  arrival_rate_hz: 800
+  burst_probability: 0.06
+  burst_multiplier: 10
+  application_mix:
+    robotic_arm:
+      weight: 0.35
+      num_instances: 4
+      description: "Industrial robotic arm controllers"
+    amr_fleet:
+      weight: 0.35
+      num_instances: 10
+      description: "Autonomous mobile robot fleet"
+    smart_grid:
+      weight: 0.30
+      num_instances: 1
+      description: "Smart grid monitoring and control"
+  task_profiles:
+    # --- Robotic arm tasks ---
+    arm_sensing:
+      wcet_us: [50, 200]
+      deadline_us: 500
+      priority: "critical"
+      memory_mb: 5
+      data_size_kb: 10
+      application: "robotic_arm"
+    arm_ik_solver:
+      wcet_us: [200, 1000]
+      deadline_us: 1500
+      priority: "critical"
+      memory_mb: 50
+      data_size_kb: 10
+      application: "robotic_arm"
+    arm_actuation:
+      wcet_us: [20, 100]
+      deadline_us: 250
+      priority: "critical"
+      memory_mb: 2
+      data_size_kb: 1
+      application: "robotic_arm"
+    arm_safety:
+      wcet_us: [30, 100]
+      deadline_us: 200
+      priority: "critical"
+      memory_mb: 5
+      data_size_kb: 1
+      application: "robotic_arm"
+    # --- AMR fleet tasks ---
+    amr_lidar:
+      wcet_us: [2000, 10000]
+      deadline_us: 20000
+      priority: "high"
+      memory_mb: 256
+      data_size_kb: 5000
+      requires_gpu: true
+      application: "amr_fleet"
+    amr_camera:
+      wcet_us: [3000, 15000]
+      deadline_us: 30000
+      priority: "high"
+      memory_mb: 512
+      data_size_kb: 8000
+      requires_gpu: true
+      application: "amr_fleet"
+    amr_path_planning:
+      wcet_us: [1000, 5000]
+      deadline_us: 10000
+      priority: "high"
+      memory_mb: 100
+      data_size_kb: 200
+      application: "amr_fleet"
+    amr_motion_control:
+      wcet_us: [50, 300]
+      deadline_us: 1000
+      priority: "critical"
+      memory_mb: 10
+      data_size_kb: 5
+      application: "amr_fleet"
+    amr_fleet_coord:
+      wcet_us: [2000, 8000]
+      deadline_us: 15000
+      priority: "medium"
+      memory_mb: 200
+      data_size_kb: 500
+      application: "amr_fleet"
+    amr_collision:
+      wcet_us: [100, 500]
+      deadline_us: 1000
+      priority: "critical"
+      memory_mb: 20
+      data_size_kb: 10
+      application: "amr_fleet"
+    # --- Smart grid tasks ---
+    grid_pmu:
+      wcet_us: [100, 300]
+      deadline_us: 1000
+      priority: "critical"
+      memory_mb: 5
+      data_size_kb: 2
+      application: "smart_grid"
+    grid_frequency:
+      wcet_us: [200, 1000]
+      deadline_us: 2000
+      priority: "critical"
+      memory_mb: 20
+      data_size_kb: 5
+      application: "smart_grid"
+    grid_voltage:
+      wcet_us: [500, 2000]
+      deadline_us: 5000
+      priority: "high"
+      memory_mb: 30
+      data_size_kb: 10
+      application: "smart_grid"
+    grid_state_estimation:
+      wcet_us: [5000, 20000]
+      deadline_us: 30000
+      priority: "medium"
+      memory_mb: 512
+      data_size_kb: 1000
+      application: "smart_grid"
+    grid_protection:
+      wcet_us: [50, 200]
+      deadline_us: 500
+      priority: "critical"
+      memory_mb: 5
+      data_size_kb: 1
+      application: "smart_grid"
+    # --- Cross-domain tasks ---
+    monitoring:
+      wcet_us: [200, 1000]
+      deadline_us: 50000
+      priority: "low"
+      memory_mb: 50
+      data_size_kb: 500
+      application: "shared"
+    logging:
+      wcet_us: [100, 500]
+      deadline_us: 100000
+      priority: "low"
+      memory_mb: 20
+      data_size_kb: 100
+      application: "shared"
+
+network:
+  type: "fat_tree"
+  num_edge_switches: 32
+  num_agg_switches: 16
+  num_core_switches: 8
+  link:
+    bandwidth_mbps: 1000
+    base_latency_us: 50
+    jitter_std_us: 5
+    loss_rate: 0.0001
+
+compute:
+  num_edge_nodes: 64
+  num_fog_nodes: 16
+  num_cloud_nodes: 8
+  edge:
+    cpu_cores: 4
+    cpu_freq_ghz: 2.0
+    memory_gb: 8
+    accelerator: "none"
+  fog:
+    cpu_cores: 16
+    cpu_freq_ghz: 3.0
+    memory_gb: 64
+    accelerator: "gpu"
+    gpu_tflops: 15.0
+  cloud:
+    cpu_cores: 64
+    cpu_freq_ghz: 3.5
+    memory_gb: 256
+    accelerator: "gpu"
+    gpu_tflops: 100.0
+
+sd_scada:
+  control_interval_ms: 5
+  state_sync_interval_ms: 5
+
+faults:
+  enabled: true
+  node_crash_rate_per_hour: 0.5
+  link_failure_rate_per_hour: 0.3
+  byzantine_rate_per_hour: 0.01
+  recovery_time_ms: [50, 500]
+  cascade_probability: 0.15

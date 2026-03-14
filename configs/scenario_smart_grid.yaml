@@ -1,0 +1,136 @@
+# Copyright 2024 SD-SCADA Authors
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# Scenario: Smart grid SCADA system.
+# Characterized by periodic monitoring, frequency control, voltage regulation,
+# wide-area protection, and demand response management.
+# All other parameters inherited from default.yaml.
+
+_base_: "default.yaml"
+
+experiment:
+  name: "scenario_smart_grid"
+
+workload:
+  type: "smart_grid"
+  num_task_types: 10
+  arrival_rate_hz: 200
+  burst_probability: 0.03
+  burst_multiplier: 15
+  grid:
+    num_substations: 50
+    num_feeders: 200
+    num_smart_meters: 10000
+    reporting_interval_ms: 1000
+  task_profiles:
+    pmu_measurement:
+      wcet_us: [100, 300]
+      deadline_us: 1000
+      priority: "critical"
+      memory_mb: 5
+      data_size_kb: 2
+      period_ms: 16.67
+      description: "Phasor measurement unit synchrophasor data (60 Hz)"
+    frequency_control:
+      wcet_us: [200, 1000]
+      deadline_us: 2000
+      priority: "critical"
+      memory_mb: 20
+      data_size_kb: 5
+      description: "Primary frequency regulation and load balancing"
+    voltage_regulation:
+      wcet_us: [500, 2000]
+      deadline_us: 5000
+      priority: "high"
+      memory_mb: 30
+      data_size_kb: 10
+      description: "Volt/VAR optimization and tap changer control"
+    fault_detection:
+      wcet_us: [100, 500]
+      deadline_us: 1000
+      priority: "critical"
+      memory_mb: 15
+      data_size_kb: 5
+      description: "Overcurrent and distance relay protection"
+    state_estimation:
+      wcet_us: [5000, 20000]
+      deadline_us: 30000
+      priority: "medium"
+      memory_mb: 512
+      data_size_kb: 1000
+      description: "Power system state estimation (WLS method)"
+    demand_response:
+      wcet_us: [2000, 10000]
+      deadline_us: 60000
+      priority: "low"
+      memory_mb: 100
+      data_size_kb: 500
+      description: "Load shedding and demand-side management"
+    meter_aggregation:
+      wcet_us: [1000, 5000]
+      deadline_us: 30000
+      priority: "low"
+      memory_mb: 256
+      data_size_kb: 5000
+      description: "Smart meter data collection and aggregation"
+    topology_analysis:
+      wcet_us: [3000, 15000]
+      deadline_us: 60000
+      priority: "medium"
+      memory_mb: 200
+      data_size_kb: 500
+      description: "Network reconfiguration and restoration"
+    renewable_forecast:
+      wcet_us: [5000, 30000]
+      deadline_us: 120000
+      priority: "low"
+      memory_mb: 512
+      data_size_kb: 2000
+      requires_gpu: true
+      description: "Solar/wind generation forecasting"
+    protection_relay:
+      wcet_us: [50, 200]
+      deadline_us: 500
+      priority: "critical"
+      memory_mb: 5
+      data_size_kb: 1
+      description: "Differential and distance protection relay logic"
+
+network:
+  type: "fat_tree"
+  num_edge_switches: 32
+  num_agg_switches: 16
+  num_core_switches: 8
+  link:
+    bandwidth_mbps: 1000
+    base_latency_us: 100
+    jitter_std_us: 10
+    loss_rate: 0.0005
+
+compute:
+  num_edge_nodes: 50
+  num_fog_nodes: 12
+  num_cloud_nodes: 4
+
+sd_scada:
+  control_interval_ms: 10
+  state_sync_interval_ms: 10
+
+faults:
+  enabled: true
+  node_crash_rate_per_hour: 0.1
+  link_failure_rate_per_hour: 0.3
+  byzantine_rate_per_hour: 0.01
+  recovery_time_ms: [100, 1000]
+  cascade_probability: 0.2

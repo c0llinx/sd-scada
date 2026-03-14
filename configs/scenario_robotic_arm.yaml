@@ -1,0 +1,105 @@
+# Copyright 2024 SD-SCADA Authors
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# Scenario: Robotic arm control.
+# Characterized by tight real-time deadlines, high critical task ratio,
+# 6-DOF task DAGs, and fast actuation loops.
+# All other parameters inherited from default.yaml.
+
+_base_: "default.yaml"
+
+experiment:
+  name: "scenario_robotic_arm"
+
+workload:
+  type: "robotic_arm"
+  num_task_types: 8
+  arrival_rate_hz: 1000
+  burst_probability: 0.02
+  burst_multiplier: 5
+  task_dag:
+    type: "six_dof"
+    joints: 6
+    control_loop_hz: 1000
+    pipeline: ["sensing", "fk_solver", "ik_solver", "trajectory", "actuation", "feedback"]
+  task_profiles:
+    sensing:
+      wcet_us: [50, 200]
+      deadline_us: 500
+      priority: "critical"
+      memory_mb: 5
+      data_size_kb: 10
+      description: "Joint encoder and torque sensor readings"
+    fk_solver:
+      wcet_us: [100, 400]
+      deadline_us: 800
+      priority: "critical"
+      memory_mb: 20
+      data_size_kb: 5
+      description: "Forward kinematics for 6-DOF arm"
+    ik_solver:
+      wcet_us: [200, 1000]
+      deadline_us: 1500
+      priority: "critical"
+      memory_mb: 50
+      data_size_kb: 10
+      description: "Inverse kinematics with collision avoidance"
+    trajectory:
+      wcet_us: [300, 1500]
+      deadline_us: 2000
+      priority: "high"
+      memory_mb: 30
+      data_size_kb: 20
+      description: "Trajectory planning and interpolation"
+    actuation:
+      wcet_us: [20, 100]
+      deadline_us: 250
+      priority: "critical"
+      memory_mb: 2
+      data_size_kb: 1
+      description: "Motor command generation for all 6 joints"
+    feedback:
+      wcet_us: [50, 200]
+      deadline_us: 500
+      priority: "critical"
+      memory_mb: 5
+      data_size_kb: 2
+      description: "PID feedback loop per joint"
+    perception:
+      wcet_us: [1000, 5000]
+      deadline_us: 10000
+      priority: "high"
+      memory_mb: 500
+      data_size_kb: 2000
+      requires_gpu: true
+      description: "Vision-based object detection for pick-and-place"
+    safety_monitor:
+      wcet_us: [30, 100]
+      deadline_us: 200
+      priority: "critical"
+      memory_mb: 5
+      data_size_kb: 1
+      description: "Safety envelope and collision detection"
+
+sd_scada:
+  control_interval_ms: 1
+  state_sync_interval_ms: 1
+
+faults:
+  enabled: true
+  node_crash_rate_per_hour: 0.2
+  link_failure_rate_per_hour: 0.1
+  byzantine_rate_per_hour: 0.0
+  recovery_time_ms: [10, 100]
+  cascade_probability: 0.05

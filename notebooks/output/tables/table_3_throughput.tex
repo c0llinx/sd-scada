@@ -1,0 +1,19 @@
+\begin{table}[htbp]
+  \centering
+  \caption{Maximum sustainable throughput and load balance metrics.}
+  \label{tab:throughput}
+  \begin{tabular}{lcccc}
+    \toprule
+    \textbf{Algorithm} & \textbf{Max Throughput (tasks/s)} & \textbf{Saturation Load} & \textbf{Avg LB Index} & \textbf{Improv. (%)} \\
+    \midrule
+    SD-SCADA (Proposed) & 161.7 & 200 tasks/s & 0.952 & - \\
+    EDF Global & 150.9 & 160 tasks/s & 0.909 & 7.2 \\
+    Least Loaded & 141.1 & 160 tasks/s & 0.870 & 14.7 \\
+    K8s HPA & 130.5 & 140 tasks/s & 0.830 & 23.9 \\
+    DQN Scheduler & 122.5 & 160 tasks/s & 0.792 & 32.0 \\
+    Round Robin & 112.1 & 200 tasks/s & 0.758 & 44.2 \\
+    Static Partition & 102.7 & 120 tasks/s & 0.709 & 57.5 \\
+    Traditional SCADA & 91.5 & 120 tasks/s & 0.674 & 76.8 \\
+    \bottomrule
+  \end{tabular}
+\end{table}

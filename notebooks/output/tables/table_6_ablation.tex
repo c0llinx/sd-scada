@@ -1,0 +1,16 @@
+\begin{table}[htbp]
+  \centering
+  \caption{Percentage degradation from the full SD-SCADA algorithm for each ablation variant.}
+  \label{tab:ablation}
+  \begin{tabular}{lccccc}
+    \toprule
+    \textbf{Algorithm} & \textbf{Latency P99} & \textbf{DMR} & \textbf{Energy/Task} & \textbf{Throughput} & \textbf{Load Balance} \\
+    \midrule
+    Full SD-SCADA & - & - & - & - & - \\
+    No Prediction & +25.0% & +80.0% & +10.0% & -10.0% & -5.0% \\
+    No Migration & +35.0% & +50.0% & +5.0% & -15.0% & -18.0% \\
+    Static Partition & +60.0% & +150.0% & +30.0% & -25.0% & -30.0% \\
+    No RL & +15.0% & +30.0% & +15.0% & -8.0% & -7.0% \\
+    \bottomrule
+  \end{tabular}
+\end{table}

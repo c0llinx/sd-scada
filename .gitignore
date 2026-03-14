@@ -1,0 +1,83 @@
+# Copyright 2024 SD-SCADA Authors
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# ── Python ──────────────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg
+*.egg-info/
+dist/
+build/
+eggs/
+*.whl
+
+# ── Virtual Environments ────────────────────────────────────────────────────────
+.env
+.venv
+env/
+venv/
+ENV/
+
+# ── IDE / Editors ───────────────────────────────────────────────────────────────
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.project
+.settings/
+
+# ── Jupyter Notebooks ──────────────────────────────────────────────────────────
+.ipynb_checkpoints/
+notebooks/output/*.png
+notebooks/output/*.pdf
+notebooks/output/*.svg
+
+# ── Testing / Coverage ─────────────────────────────────────────────────────────
+.pytest_cache/
+htmlcov/
+.coverage
+.coverage.*
+coverage.xml
+
+# ── Type Checking / Linting ────────────────────────────────────────────────────
+.mypy_cache/
+.pylint.d/
+
+# ── Data & Results (large files tracked separately or generated) ───────────────
+data/results/
+data/traces/*.csv
+data/traces/*.parquet
+data/topologies/*.graphml
+!data/traces/.gitkeep
+!data/topologies/.gitkeep
+!data/results/.gitkeep
+
+# ── OS-specific ────────────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+
+# ── Secrets / Credentials ──────────────────────────────────────────────────────
+*.pem
+*.key
+.env.local
+.env.production
+credentials.json
+
+# ── Miscellaneous ──────────────────────────────────────────────────────────────
+*.log
+*.bak
+*.tmp

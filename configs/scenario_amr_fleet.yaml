@@ -1,0 +1,136 @@
+# Copyright 2024 SD-SCADA Authors
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# Scenario: Autonomous Mobile Robot (AMR) fleet management.
+# Characterized by perception-heavy workloads, GPS/LIDAR data processing,
+# fleet-level coordination, and dynamic path planning.
+# All other parameters inherited from default.yaml.
+
+_base_: "default.yaml"
+
+experiment:
+  name: "scenario_amr_fleet"
+
+workload:
+  type: "amr_fleet"
+  num_task_types: 10
+  arrival_rate_hz: 300
+  burst_probability: 0.08
+  burst_multiplier: 8
+  fleet:
+    num_robots: 20
+    coordination_mode: "centralized"
+    map_update_interval_ms: 100
+  task_profiles:
+    lidar_processing:
+      wcet_us: [2000, 10000]
+      deadline_us: 20000
+      priority: "high"
+      memory_mb: 256
+      data_size_kb: 5000
+      requires_gpu: true
+      description: "3D LIDAR point cloud processing and obstacle detection"
+    gps_fusion:
+      wcet_us: [100, 500]
+      deadline_us: 2000
+      priority: "high"
+      memory_mb: 20
+      data_size_kb: 10
+      description: "GPS/IMU sensor fusion for localization"
+    camera_perception:
+      wcet_us: [3000, 15000]
+      deadline_us: 30000
+      priority: "high"
+      memory_mb: 512
+      data_size_kb: 8000
+      requires_gpu: true
+      description: "Camera-based object detection and classification"
+    slam:
+      wcet_us: [5000, 20000]
+      deadline_us: 50000
+      priority: "medium"
+      memory_mb: 1024
+      data_size_kb: 10000
+      requires_gpu: true
+      description: "Simultaneous localization and mapping"
+    path_planning:
+      wcet_us: [1000, 5000]
+      deadline_us: 10000
+      priority: "high"
+      memory_mb: 100
+      data_size_kb: 200
+      description: "A*/RRT path planning with dynamic obstacles"
+    fleet_coordination:
+      wcet_us: [2000, 8000]
+      deadline_us: 15000
+      priority: "medium"
+      memory_mb: 200
+      data_size_kb: 500
+      description: "Multi-robot task allocation and conflict resolution"
+    motion_control:
+      wcet_us: [50, 300]
+      deadline_us: 1000
+      priority: "critical"
+      memory_mb: 10
+      data_size_kb: 5
+      description: "Wheel velocity and steering commands"
+    collision_avoidance:
+      wcet_us: [100, 500]
+      deadline_us: 1000
+      priority: "critical"
+      memory_mb: 20
+      data_size_kb: 10
+      description: "Emergency stop and reactive collision avoidance"
+    map_update:
+      wcet_us: [1000, 5000]
+      deadline_us: 20000
+      priority: "medium"
+      memory_mb: 512
+      data_size_kb: 5000
+      description: "Shared occupancy grid map update"
+    telemetry:
+      wcet_us: [200, 1000]
+      deadline_us: 50000
+      priority: "low"
+      memory_mb: 30
+      data_size_kb: 200
+      description: "Robot health and status reporting"
+
+compute:
+  num_edge_nodes: 40
+  num_fog_nodes: 10
+  num_cloud_nodes: 4
+  edge:
+    cpu_cores: 4
+    cpu_freq_ghz: 2.0
+    memory_gb: 8
+    accelerator: "none"
+  fog:
+    cpu_cores: 16
+    cpu_freq_ghz: 3.0
+    memory_gb: 64
+    accelerator: "gpu"
+    gpu_tflops: 15.0
+
+sd_scada:
+  control_interval_ms: 5
+  state_sync_interval_ms: 5
+
+faults:
+  enabled: true
+  node_crash_rate_per_hour: 0.3
+  link_failure_rate_per_hour: 0.5
+  byzantine_rate_per_hour: 0.0
+  recovery_time_ms: [50, 300]
+  cascade_probability: 0.15

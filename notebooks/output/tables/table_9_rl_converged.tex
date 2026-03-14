@@ -1,0 +1,15 @@
+\begin{table}[htbp]
+  \centering
+  \caption{Converged performance of RL-enhanced vs.\ baseline schedulers.}
+  \label{tab:rl_converged}
+  \begin{tabular}{lcccc}
+    \toprule
+    \textbf{Algorithm} & \textbf{Latency P50 (µs)} & \textbf{Latency P99 (µs)} & \textbf{DMR (%)} & \textbf{Throughput (tasks/s)} \\
+    \midrule
+    SD-SCADA (RL) & 280 & 450 & 0.8 & 155 \\
+    SD-SCADA (no RL) & 320 & 520 & 1.3 & 145 \\
+    DQN Scheduler & 350 & 580 & 1.8 & 138 \\
+    EDF Global & 380 & 650 & 2.5 & 130 \\
+    \bottomrule
+  \end{tabular}
+\end{table}

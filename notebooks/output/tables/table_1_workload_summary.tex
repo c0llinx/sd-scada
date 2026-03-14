@@ -1,0 +1,16 @@
+\begin{table}[htbp]
+  \centering
+  \caption{Workload summary statistics by task type.}
+  \label{tab:workload_summary}
+  \begin{tabular}{lccccc}
+    \toprule
+    \textbf{Algorithm} & \textbf{Count} & \textbf{Mean (µs)} & \textbf{Std (µs)} & \textbf{P50 (µs)} & \textbf{P99 (µs)} \\
+    \midrule
+    Sense & 5000 & 56.9 & 17.5 & 54.4 & 109.7 \\
+    Process & 5000 & 291.1 & 189.8 & 242.2 & 972.6 \\
+    Actuate & 5000 & 132.9 & 56.2 & 122.4 & 316.5 \\
+    Monitor & 5000 & 37.8 & 20.1 & 33.4 & 105.5 \\
+    Control & 5000 & 452.9 & 234.9 & 403.1 & 1258.8 \\
+    \bottomrule
+  \end{tabular}
+\end{table}

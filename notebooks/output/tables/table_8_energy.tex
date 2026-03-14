@@ -1,0 +1,19 @@
+\begin{table}[htbp]
+  \centering
+  \caption{Energy efficiency metrics per scheduling algorithm.}
+  \label{tab:energy}
+  \begin{tabular}{lcccc}
+    \toprule
+    \textbf{Algorithm} & \textbf{Energy/Task (mJ)} & \textbf{Avg Power (W)} & \textbf{Total Energy (kJ)} & \textbf{Improv. (%)} \\
+    \midrule
+    SD-SCADA (Proposed) & 1.05 & 45.3 & 13.59 & - \\
+    EDF Global & 1.16 & 50.3 & 15.08 & 9.9 \\
+    Least Loaded & 1.27 & 55.6 & 16.67 & 17.4 \\
+    K8s HPA & 1.49 & 60.6 & 18.17 & 29.7 \\
+    DQN Scheduler & 1.62 & 65.6 & 19.69 & 35.5 \\
+    Round Robin & 1.80 & 70.4 & 21.12 & 41.8 \\
+    Static Partition & 1.87 & 75.3 & 22.59 & 44.2 \\
+    Traditional SCADA & 2.02 & 80.3 & 24.10 & 48.2 \\
+    \bottomrule
+  \end{tabular}
+\end{table}

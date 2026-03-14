@@ -1,0 +1,19 @@
+\begin{table}[htbp]
+  \centering
+  \caption{Main evaluation results. Latency values in $\mu$s. Improvement is relative latency reduction vs.\ SD-SCADA.}
+  \label{tab:main_results}
+  \begin{tabular}{lccccccc}
+    \toprule
+    \textbf{Algorithm} & \textbf{Mean} & \textbf{P50} & \textbf{P99} & \textbf{P99.9} & \textbf{DMR (%)} & \textbf{Throughput} & \textbf{Improv.} \\
+    \midrule
+    SD-SCADA (Proposed) & \textbf{351.06} & \textbf{330.00} & \textbf{745.23} & \textbf{981.93} & \textbf{0.700} & \textbf{160.00} & \textbf{0.00e+00} \\
+    EDF Global & 548.69 & 496.28 & 1,414.9 & 1,985.2 & 2.09 & 150.00 & 36.02 \\
+    Least Loaded & 747.37 & 663.23 & 2,054.6 & 2,979.1 & 4.06 & 140.00 & 53.03 \\
+    K8s HPA & 698.05 & 598.42 & 2,182.1 & 3,168.0 & 6.93 & 130.00 & 49.71 \\
+    DQN Scheduler & 484.04 & 447.57 & 1,119.1 & 1,451.7 & 11.27 & 120.00 & 27.47 \\
+    Round Robin & 1,078.4 & 902.29 & 3,682.5 & 5,337.8 & 18.10 & 110.00 & 67.45 \\
+    Static Partition & 1,360.4 & 1,111.4 & 4,958.6 & 7,887.9 & 29.35 & 100.00 & 74.19 \\
+    Traditional SCADA & 1,896.8 & 1,475.3 & 7,569.4 & 12,338.3 & 49.05 & 90.00 & 81.49 \\
+    \bottomrule
+  \end{tabular}
+\end{table}

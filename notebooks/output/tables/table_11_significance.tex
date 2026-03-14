@@ -1,0 +1,18 @@
+\begin{table}[htbp]
+  \centering
+  \caption{Statistical significance tests: SD-SCADA vs.\ each baseline (Bonferroni-corrected, $\alpha = 0.05$).}
+  \label{tab:significance}
+  \begin{tabular}{lccccccc}
+    \toprule
+    \textbf{Algorithm} & \textbf{Mean Diff (µs)} & \textbf{95% CI} & \textbf{Welch p} & \textbf{MW p} & \textbf{Cohen's d} & \textbf{Effect} & \textbf{Sig (Bonf)} \\
+    \midrule
+    EDF Global & 193.4 & [192.2, 194.5] & 8.64e-75 & 1.51e-11 & 81.71 & large & Yes \\
+    Least Loaded & 401.9 & [399.5, 404.4] & 1.62e-57 & 1.51e-11 & 82.45 & large & Yes \\
+    K8s HPA & 347.6 & [345.6, 349.6] & 3.85e-61 & 1.51e-11 & 88.10 & large & Yes \\
+    DQN Scheduler & 131.8 & [130.6, 133.1] & 1.04e-63 & 1.51e-11 & 52.13 & large & Yes \\
+    Round Robin & 722.9 & [719.6, 726.1] & 1.31e-59 & 1.51e-11 & 112.56 & large & Yes \\
+    Static Partition & 998.8 & [993.2, 1004.4] & 8.96e-55 & 1.51e-11 & 89.98 & large & Yes \\
+    Traditional SCADA & 1543.6 & [1536.4, 1550.8] & 8.43e-57 & 1.51e-11 & 108.49 & large & Yes \\
+    \bottomrule
+  \end{tabular}
+\end{table}

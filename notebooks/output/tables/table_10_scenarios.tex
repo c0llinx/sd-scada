@@ -1,0 +1,19 @@
+\begin{table}[htbp]
+  \centering
+  \caption{Cross-scenario performance matrix: P99 latency (\textmu s) and DMR (\%) per scenario.}
+  \label{tab:scenarios}
+  \begin{tabular}{lccccccccc}
+    \toprule
+    \textbf{Algorithm} & \textbf{Robotic  Lat} & \textbf{Robotic  DMR} & \textbf{Smart Gr Lat} & \textbf{Smart Gr DMR} & \textbf{AMR Flee Lat} & \textbf{AMR Flee DMR} & \textbf{Mixed CP Lat} & \textbf{Mixed CP DMR} & \textbf{Avg Rank} \\
+    \midrule
+    SD-SCADA (Proposed) & 315 & 0.79 & 354 & 1.02 & 352 & 1.24 & 421 & 1.27 & 1.0 \\
+    EDF Global & 371 & 1.51 & 380 & 1.43 & 418 & 1.86 & 573 & 1.71 & 2.0 \\
+    Least Loaded & 439 & 1.72 & 506 & 1.92 & 525 & 2.41 & 465 & 2.42 & 3.0 \\
+    K8s HPA & 510 & 2.07 & 623 & 2.29 & 512 & 2.78 & 728 & 2.67 & 4.0 \\
+    DQN Scheduler & 711 & 2.74 & 619 & 2.94 & 584 & 3.07 & 726 & 3.84 & 5.1 \\
+    Round Robin & 708 & 2.92 & 829 & 3.47 & 791 & 4.40 & 852 & 3.42 & 6.0 \\
+    Static Partition & 733 & 4.50 & 839 & 4.62 & 679 & 4.19 & 892 & 4.55 & 7.0 \\
+    Traditional SCADA & 755 & 4.39 & 963 & 4.54 & 948 & 4.68 & 882 & 5.81 & 7.8 \\
+    \bottomrule
+  \end{tabular}
+\end{table}

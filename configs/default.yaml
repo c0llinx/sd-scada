@@ -1,0 +1,185 @@
+# Copyright 2024 SD-SCADA Authors
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# ─── Global ───
+experiment:
+  name: "sd_scada_default"
+  seed: 42
+  num_trials: 30
+  sim_duration_s: 600.0
+  warmup_s: 30.0
+  parallel_workers: 8
+
+# ─── Network Topology ───
+network:
+  type: "fat_tree"
+  num_edge_switches: 16
+  num_agg_switches: 8
+  num_core_switches: 4
+  link:
+    bandwidth_mbps: 1000
+    base_latency_us: 50
+    jitter_std_us: 5
+    loss_rate: 0.0001
+  tsn:
+    enabled: true
+    cycle_time_us: 500
+    guard_band_us: 10
+    num_priority_queues: 8
+
+# ─── Compute Nodes ───
+compute:
+  num_edge_nodes: 32
+  num_fog_nodes: 8
+  num_cloud_nodes: 4
+  edge:
+    cpu_cores: 4
+    cpu_freq_ghz: 2.0
+    memory_gb: 8
+    accelerator: "none"
+  fog:
+    cpu_cores: 16
+    cpu_freq_ghz: 3.0
+    memory_gb: 64
+    accelerator: "gpu"
+    gpu_tflops: 10.0
+  cloud:
+    cpu_cores: 64
+    cpu_freq_ghz: 3.5
+    memory_gb: 256
+    accelerator: "gpu"
+    gpu_tflops: 100.0
+  energy:
+    idle_power_w: [5, 30, 200]
+    peak_power_w: [15, 150, 800]
+    dvfs_levels: 5
+
+# ─── Workload ───
+workload:
+  type: "mixed"
+  num_task_types: 12
+  arrival_rate_hz: 500
+  burst_probability: 0.05
+  burst_multiplier: 10
+  task_profiles:
+    sensing:
+      wcet_us: [100, 500]
+      deadline_us: 1000
+      priority: "high"
+      memory_mb: 10
+      data_size_kb: 50
+    perception:
+      wcet_us: [500, 5000]
+      deadline_us: 10000
+      priority: "high"
+      memory_mb: 500
+      data_size_kb: 2000
+      requires_gpu: true
+    planning:
+      wcet_us: [1000, 10000]
+      deadline_us: 20000
+      priority: "medium"
+      memory_mb: 200
+      data_size_kb: 100
+    actuation:
+      wcet_us: [50, 200]
+      deadline_us: 500
+      priority: "critical"
+      memory_mb: 5
+      data_size_kb: 1
+    monitoring:
+      wcet_us: [200, 1000]
+      deadline_us: 50000
+      priority: "low"
+      memory_mb: 50
+      data_size_kb: 500
+
+# ─── SD-SCADA Controller ───
+sd_scada:
+  control_interval_ms: 10
+  state_sync_interval_ms: 5
+  southbound_protocol: "grpc"
+  northbound_protocol: "rest"
+  redundancy: "active_standby"
+
+# ─── Proposed Algorithm Parameters ───
+proposed:
+  predictor:
+    model: "lstm"
+    lookback_window: 50
+    prediction_horizon: 10
+    hidden_size: 64
+    num_layers: 2
+    learning_rate: 0.001
+    retrain_interval: 100
+  partitioner:
+    method: "metis_adaptive"
+    rebalance_threshold: 0.2
+    max_partition_size: 50
+    edge_weight: "communication_cost"
+  migration:
+    enabled: true
+    cost_model: "state_transfer"
+    max_concurrent_migrations: 4
+    migration_overhead_us: 500
+    cooldown_ms: 100
+  optimizer:
+    method: "nsga2"
+    objectives: ["latency", "energy", "reliability"]
+    weights: [0.6, 0.2, 0.2]
+    population_size: 50
+    generations: 20
+  feedback:
+    type: "pid"
+    kp: 0.8
+    ki: 0.1
+    kd: 0.05
+    setpoint_utilization: 0.7
+  rl:
+    enabled: false
+    algorithm: "ppo"
+    state_dim: 128
+    action_dim: 32
+    gamma: 0.99
+    lr: 0.0003
+    episodes: 5000
+
+# ─── Fault Injection ───
+faults:
+  enabled: true
+  node_crash_rate_per_hour: 0.5
+  link_failure_rate_per_hour: 0.2
+  byzantine_rate_per_hour: 0.0
+  recovery_time_ms: [50, 500]
+  cascade_probability: 0.1
+
+# ─── Baselines Configuration ───
+baselines:
+  enabled:
+    - round_robin
+    - weighted_round_robin
+    - least_loaded
+    - edf_global
+    - static_partition
+    - kubernetes_hpa
+    - dqn_scheduler
+    - traditional_scada
+  dqn:
+    hidden_size: 128
+    lr: 0.001
+    epsilon_start: 1.0
+    epsilon_end: 0.01
+    epsilon_decay: 0.995
+    replay_buffer_size: 10000
+    batch_size: 64

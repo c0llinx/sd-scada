@@ -1,0 +1,19 @@
+\begin{table}[htbp]
+  \centering
+  \caption{Deadline miss ratio at nominal load and 2$\times$ overload.}
+  \label{tab:dmr}
+  \begin{tabular}{lcccc}
+    \toprule
+    \textbf{Algorithm} & \textbf{DMR Nominal (%)} & \textbf{DMR 2x Overload (%)} & \textbf{Critical DMR (%)} & \textbf{Mean Slack (µs)} \\
+    \midrule
+    SD-SCADA (Proposed) & 0.65 & 15.21 & 0.065 & 50.2 \\
+    EDF Global & 1.98 & 21.49 & 0.198 & 39.7 \\
+    Least Loaded & 4.08 & 30.65 & 0.408 & 30.3 \\
+    K8s HPA & 6.68 & 43.07 & 0.668 & 20.5 \\
+    DQN Scheduler & 11.13 & 59.65 & 1.113 & 9.4 \\
+    Round Robin & 18.29 & 60.20 & 1.829 & -0.2 \\
+    Static Partition & 29.62 & 59.87 & 2.962 & -10.4 \\
+    Traditional SCADA & 49.22 & 59.60 & 4.922 & -20.1 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
