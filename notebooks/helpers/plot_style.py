@@ -61,7 +61,7 @@ def apply_ieee_style():
         'figure.figsize': (SINGLE_COL_WIDTH, 2.5),
         'figure.dpi': 300,
         'savefig.dpi': 300,
-        'savefig.format': 'pdf',
+        'savefig.format': 'png',
         'savefig.bbox': 'tight',
         'savefig.pad_inches': 0.02,
         'axes.linewidth': 0.6,
@@ -84,9 +84,8 @@ def create_figure(width='single', height_ratio=0.7, nrows=1, ncols=1):
     return fig, axes
 
 def save_figure(fig, name, output_dir='output/figures'):
-    """Save figure as PDF + PNG."""
+    """Save figure as PNG."""
     import os
     os.makedirs(output_dir, exist_ok=True)
-    fig.savefig(f'{output_dir}/{name}.pdf')
     fig.savefig(f'{output_dir}/{name}.png', dpi=300)
-    print(f'Saved: {output_dir}/{name}.pdf and .png')
+    print(f'Saved: {output_dir}/{name}.png')

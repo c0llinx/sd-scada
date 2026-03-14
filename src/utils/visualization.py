@@ -23,7 +23,7 @@ Usage::
 
     fig, ax = plot_cdf({"Proposed": latencies, "RR": rr_latencies},
                        xlabel="Latency (us)")
-    fig.savefig("cdf_latency.pdf", bbox_inches="tight")
+    fig.savefig("cdf_latency.png", bbox_inches="tight")
 """
 
 from __future__ import annotations

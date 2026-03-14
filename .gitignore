@@ -42,9 +42,7 @@ ENV/
 
 # ── Jupyter Notebooks ──────────────────────────────────────────────────────────
 .ipynb_checkpoints/
-notebooks/output/*.png
-notebooks/output/*.pdf
-notebooks/output/*.svg
+notebooks/output/**/*.pdf
 
 # ── Testing / Coverage ─────────────────────────────────────────────────────────
 .pytest_cache/
