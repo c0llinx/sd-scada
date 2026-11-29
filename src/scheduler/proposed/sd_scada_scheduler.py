@@ -80,7 +80,9 @@ class SDScadaScheduler(BaseScheduler):
         >>> placements = scheduler.schedule(tasks, state)
     """
 
-    def __init__(self, config: Dict[str, Any]) -> None:
+    def __init__(self, config: Optional[Dict[str, Any]] = None) -> None:
+        if config is None:
+            config = {}
         proposed_cfg = config.get("proposed", config)
 
         self._config: Dict[str, Any] = config

@@ -120,10 +120,9 @@ class PartitionManager:
         k = max(2, math.ceil(len(nodes) / self._max_partition_size))
 
         # Phase 1: Coarsening.
-        coarsening_levels = self._coarsen(graph)
+        coarsening_levels, coarsest = self._coarsen(graph)
 
         # Phase 2: Initial partitioning on the coarsest graph.
-        coarsest = coarsening_levels[-1] if coarsening_levels else graph
         initial_partition = self._initial_partition(coarsest, k)
 
         # Phase 3: Uncoarsen and refine.
@@ -224,41 +223,26 @@ class PartitionManager:
 
     def _coarsen(
         self, graph: nx.Graph
-    ) -> List[Tuple[nx.Graph, Dict[int, List[int]]]]:
-        """Coarsen the graph through repeated heavy-edge matching.
-
-        At each level, pairs of adjacent nodes connected by the heaviest
-        edge are merged into super-nodes.
-
-        Args:
-            graph: The input weighted graph.
-
-        Returns:
-            List of ``(coarsened_graph, merge_map)`` tuples from finest to
-            coarsest.  ``merge_map`` maps super-node indices in the
-            coarsened graph to the set of original-graph node indices they
-            contain.
-        """
+    ) -> Tuple[List[Tuple[nx.Graph, Dict[int, List[int]]]], nx.Graph]:
+        """Coarsen the graph through repeated heavy-edge matching."""
         levels: List[Tuple[nx.Graph, Dict[int, List[int]]]] = []
         current = graph.copy()
-        # Track which original nodes each super-node represents.
-        current_membership: Dict[int, List[int]] = {
-            n: [n] for n in current.nodes()
-        }
 
         min_graph_size = max(10, len(graph) // 8)
 
         while len(current) > min_graph_size:
-            coarsened, merge_map = self._heavy_edge_matching(
-                current, current_membership
+            step_membership: Dict[int, List[int]] = {
+                n: [n] for n in current.nodes()
+            }
+            coarsened, step_map = self._heavy_edge_matching(
+                current, step_membership
             )
             if len(coarsened) >= len(current):
                 break  # No further coarsening possible.
-            levels.append((coarsened, merge_map))
+            levels.append((current, step_map))
             current = coarsened
-            current_membership = merge_map
 
-        return levels
+        return levels, current
 
     def _heavy_edge_matching(
         self,
@@ -437,27 +421,20 @@ class PartitionManager:
             Refined partition mapping original node indices to partition IDs.
         """
         if not levels:
-            return partition
+            return self._refine(partition, nx.Graph(), k) if not partition else partition
 
         current_partition = partition
 
         # Walk backwards through levels (coarsest to finest).
         for i in range(len(levels) - 1, -1, -1):
-            coarsened_graph, merge_map = levels[i]
+            finer_graph, step_map = levels[i]
 
             # Project partition to finer level.
             projected: Dict[int, int] = {}
-            for super_node, members in merge_map.items():
+            for super_node, members in step_map.items():
                 pid = current_partition.get(super_node, 0)
-                for orig_node in members:
-                    projected[orig_node] = pid
-
-            # Refine.
-            if i > 0:
-                finer_graph = levels[i - 1][0]
-            else:
-                # The finest level; refine in-place.
-                finer_graph = coarsened_graph
+                for finer_node in members:
+                    projected[finer_node] = pid
 
             current_partition = self._refine(projected, finer_graph, k)
 

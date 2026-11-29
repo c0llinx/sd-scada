@@ -25,8 +25,8 @@ from typing import Any, Dict, List, Optional
 
 import numpy as np
 
-from sd_scada_workload.src.workload.task import Task, TaskPriority, TaskStatus
-from sd_scada_workload.src.workload.task_graph import TaskGraph, TaskGraphBuilder
+from src.workload.task import Task, TaskPriority, TaskStatus
+from src.workload.task_graph import TaskGraph, TaskGraphBuilder
 
 
 # Default task profiles keyed by task type.

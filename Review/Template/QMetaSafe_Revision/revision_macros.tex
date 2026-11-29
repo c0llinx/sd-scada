@@ -1,0 +1,15 @@
+% ---- Revision markup: paste into the manuscript preamble (after \usepackage{xcolor}) ----
+% New or changed text is blue; deleted text is not shown; missing values are red.
+\newcommand{\revised}[1]{\textcolor{blue}{#1}}   % short new/changed text
+\newcommand{\revdel}[1]{}                         % parked deleted text (not printed)
+\newcommand{\todo}[1]{\textcolor{red}{#1}}        % value pending: count must be 0 before submission
+
+% Usage patterns
+%   sentence/phrase  : ... \revised{new words} ...
+%   whole paragraph  : {\color{blue} Paragraph text ... }
+%   rewritten abstract: \begin{abstract}{\color{blue} ... }\end{abstract}
+%   new subsection   : \subsubsection{\textcolor{blue}{Title}}
+%   new table        : \begin{table}\centering\color{blue}\caption{\color{blue}...} ... \end{table}
+%   changed cell     : ... & \revised{45.6$\pm$10.7} & ...
+%   missing value    : \revised{21.9}$\pm$\todo{[std?]}
+% Typo fixes and pure condensation of existing sentences stay black.

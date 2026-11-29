@@ -116,7 +116,9 @@ class LoadPredictor:
     # Maximum acceptable LSTM inference latency in microseconds.
     _INFERENCE_BUDGET_US: int = 200
 
-    def __init__(self, config: Dict[str, Any], num_nodes: int) -> None:
+    def __init__(self, config: Optional[Dict[str, Any]] = None, num_nodes: int = 16) -> None:
+        if config is None:
+            config = {}
         predictor_cfg = config.get("predictor", config)
 
         self._lookback: int = int(predictor_cfg.get("lookback_window", 50))
@@ -182,7 +184,7 @@ class LoadPredictor:
         self,
         node_id: str,
         utilization: float,
-        timestamp_us: int,
+        timestamp_us: int = 0,
     ) -> None:
         """Record a new utilization observation for a node.
 

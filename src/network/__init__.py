@@ -19,12 +19,12 @@ logic, per-switch flow tables, link performance models, QoS management, and
 IEEE 802.1Qbv time-aware shaper emulation.
 """
 
-from sd_scada_workload.network.topology import Link, Switch, Topology
-from sd_scada_workload.network.flow_table import FlowRule, FlowTable
-from sd_scada_workload.network.sdn_controller import SDNController
-from sd_scada_workload.network.link_model import LinkModel
-from sd_scada_workload.network.qos_manager import QoSClass, QoSManager
-from sd_scada_workload.network.tsn_shaper import TSNShaper
+from src.network.topology import Link, Switch, Topology
+from src.network.flow_table import FlowRule, FlowTable
+from src.network.sdn_controller import SDNController
+from src.network.link_model import LinkModel
+from src.network.qos_manager import QoSClass, QoSManager
+from src.network.tsn_shaper import TSNShaper
 
 __all__ = [
     "Topology",

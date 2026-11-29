@@ -1,0 +1,850 @@
+\documentclass[journal, comsoc, twoside]{IEEEtran}
+
+\IEEEoverridecommandlockouts
+% The preceding line is only needed to identify funding in the first footnote. If that is unneeded, please comment it out.
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{siunitx} 
+\usepackage[compatibility=false]{caption}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+% \usepackage[]{algpseudocode}
+% \usepackage{algorithmic}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning, fit}
+\usepackage{graphicx}
+\usepackage[table]{xcolor}
+\usepackage{amssymb} 
+\usepackage{textcomp}
+\usepackage{hyperref}
+\usepackage{balance}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{multirow}
+\usepackage{orcidlink}
+% \usepackage[]{algpseudocode}
+\usepackage{subcaption}
+\usepackage{pifont} 
+\usepackage[utf8]{inputenc}
+% \usepackage[ruled,vlined,linesnumbered]{algorithm2e}
+\hyphenation{op-tical net-works semi-conduc-tor IEEE-Xplore}
+
+\newcommand{\blueadd}[1]{\textcolor{blue}{#1}}
+
+%\usepackage[utf8]{inputenc}
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+\begin{document}
+
+\title{QMetaSafe: Quantum-Resilient Secure Federated Learning for Healthcare with Forward Secrecy and Metadata Protection}
+
+
+\author{\IEEEauthorblockN{Collins Izuchukwu Okafor\orcidlink{0009-0004-4658-0001}, Arnab Kumar Biswas\orcidlink{0000-0002-3057-2478}, Love Allen Chijioke Ahakonye\orcidlink{0000-0003-2840-1693}, \textit{Member, IEEE}, \\ Dong-Seong Kim, \orcidlink{0000-0002-2977-5964}, \textit{Senior Member, IEEE}, Jae Min Lee\orcidlink{0000-0001-6885-5185}, \textit{Member, IEEE}}
+
+\thanks{Manuscript received (Month) (Day), 2026; revised (Month) (Day), 2026; accepted (Month) (Day), 2026.}%
+
+\thanks {This work was partly supported by Innovative Human Resource Development for Local Intellectualization program through the IITP grant funded by the Korea government (MSIT) (IITP-2026-RS-2020-II201612, 25\%) and by Priority Research Centers Program through the NRF funded by the MEST (2018R1A6A1A03024003, 25\%) and by the MSIT, Korea, under the ITRC support program (IITP-2025-RS-2024-00438430, 25\%), by the IITP (Institute of Information \& Communications Technology Planning \& Evaluation)-ICAN (ICT Challenge and Advanced Network of HRD) grant funded by the Korea government (Ministry of Science and ICT) (IITP-2026-2022-00156394*, 25\%).}
+
+\thanks {(Corresponding author: Jae-Min Lee.) }
+\thanks {Collins Izuchukwu Okafor, Dong-Seong Kim and Jae-Min Lee are with the Department of IT Convergence Engineering, and and NSLab Co., Ltd., Kumoh National Institute of Technology, Gumi 39177, South Korea, (e-mail: (collinsokafor, dskim, ljmpaul)@kumoh.ac.kr).} 
+\thanks {Arnab Kumar Biswas is with the Center for Secure Information Technologies (CSIT), Queen's University Belfast, UK., (e-mail:a.biswas@qub.ac.uk).}
+\thanks {Love Allen Chijioke Ahakonye is with the ICT Convergence Research Center, Kumoh National Institute of Technology, Gumi 39177, South Korea, (e-mail:loveahakonye@kumoh.ac.kr).}
+\markboth{IEEE Internet of Things, ~Vol.~00, No.~00, Month~2026}{C.I. Okafor \MakeLowercase{\textit{et al.}}: QMetaSafe: Quantum-Resilient Secure Federated Learning for Healthcare with Forward Secrecy and Metadata Protection}
+}
+\maketitle
+
+\begin{abstract}
+Federated Learning enables collaborative healthcare model training without centralizing raw patient data, but its practical security depends on classical public-key cryptography for authentication and key establishment. This creates a long-term confidentiality gap under the \emph{harvest-now, decrypt-later} threat, where adversaries record encrypted traffic today and decrypt it once quantum computers become cryptographically relevant. This study presents an end-to-end, measurement-driven framework for quantum-resilient healthcare federated learning that integrates standardized post-quantum cryptography (PQC), leveraging NIST-standardized CRYSTALS-Kyber (ML-KEM) for key establishment and Dilithium (ML-DSA) for device authentication, and quantifies system costs across bandwidth, latency, energy, convergence time, metadata leakage, and non-terrestrial network constraints.
+The results show that  CRYSTALS-Kyber increases key-exchange artifact sizes to \textbf{1568--3136B} compared to \textbf{64--128B} for classical elliptic curve Diffie–Hellman, while remaining computationally lightweight with the key generation, encapsulation and decapsulation timings in the \textbf{0.12--0.45ms} range across parameter sets. At the system level, the time to reach a \textbf{90\%} accuracy target increases from \textbf{320.0s} (no-crypto baseline) to \textbf{336.0s} (ECDH), \textbf{380.8s} (Kyber512), and \textbf{413.0s} for a hybrid ECDH+Kyber configuration. Energy profiling shows that PQC can magnify per-round cryptographic energy by approximately \textbf{3$\times$} on constrained devices (\textbf{30~mJ} for ECDH vs \textbf{90~mJ} for Kyber512 on an ESP32-class platform). For identity, Dilithium signing remains sub-millisecond about \textbf{0.20--0.45~ms} across different Dilithium setups, supporting practical zero-trust enrollment and session authentication. These results confirm that PQC introduces measurable but manageable control-plane overhead in cross-silo and gateway-mediated settings; however, strict timelines, constrained IoMT endpoints, and high-latency links can magnify costs, making amortized key schedules, cohort sizing, and selective metadata defenses critical for deployability.
+
+\end{abstract}
+
+
+\begin{IEEEkeywords}
+Federated learning, Healthcare, IoMT, ML-KEM (Kyber); ML-DSA (Dilithium); Non-terrestrial networks.
+\end{IEEEkeywords}
+
+\section{Introduction}
+\label{sec:intro}
+
+Healthcare machine learning is rapidly shifting from centralized training toward \emph{collaborative} and \emph{edge-assisted} learning \cite{Dhade2023, Madathil2025}. Multi-institution training (e.g., across hospitals and clinics) improves generalization and reduces demographic and device bias~\cite{Koutsoubis2025}. Many wearables and IoMT sensing enable continuous monitoring, and edge inference from these devices supports low-latency personalization for conditions such as arrhythmia, sleep disorders, activity impairment, and post-operative recovery~\cite{Hizem2025, Cinotti2025}. Energy-efficient coordination and time synchronization across these self-organizing sensor networks remain critical enablers for sustainable IoMT deployments~\cite{AlMekhlafi2019}. Yet the dominant barrier to scaling these systems remains \emph{data sharing}. Medical data is high-value and highly regulated, constrained by privacy laws, consent requirements, cross-border policies, and institutional governance~\cite{Madathil2025, Blessing2024}.
+
+Federated learning (FL) addresses this barrier by keeping raw data local while exchanging model parameters or gradients. In a typical server-orchestrated FL pipeline, the server distributes a global model, clients train locally, and clients upload updates for aggregation~\cite{Dhade2023}. This design reduces direct data exposure, but it does \emph{not} automatically guarantee security. In real deployments, confidentiality and integrity depend on a collection of security-critical subsystems such as; (i) device identity and enrollment (preventing rogue or cloned clients), (ii) key establishment and secure channels (protecting updates in transit), (iii) secure aggregation or masking (limiting what the server can infer from individual updates), and (iv) resistance to side channels such as metadata leakage from traffic patterns~\cite{Blessing2024, Shuvo2025}. Consequently, strengthening FL for healthcare requires treating cryptography and systems design as inseparable. Security assumptions must align with the operational environment, and overhead must be measured against clinical constraints (battery life, latency, bandwidth, and retraining windows).
+
+A central assumption behind most deployed secure channels, such as Elliptic Curve Diffie-Hellman (ECDH) based Transport Layer Security, is that breaking public-key cryptography is infeasible for classical adversaries. Quantum computing changes this assumption. Under the \emph{harvest-now, decrypt-later} (HNDL) strategy, a passive adversary records encrypted traffic today and decrypts it in the future once cryptographically relevant quantum computers become available~\cite{Kagai2025, Collins2025, kpmg2024quantum}. This is not a purely theoretical concern in healthcare. Medical confidentiality horizons are long, and many records and biosignals remain sensitive for decades~\cite{Kagai2025}. Thus, even if a system is ``secure today,'' it may fail the real requirement: \emph{remaining secure for the lifetime of the data}.
+
+For federated learning, the HNDL threat applies to both the control plane and the learning plane. Encrypted FL traffic includes authentication handshakes, session keys, secure aggregation coordination messages, and model updates. If these are protected only by quantum-vulnerable public-key cryptography, then HNDL converts ``encrypted updates'' into ``plaintext updates later.'' Moreover, model updates can encode patient information through memorization, gradients, or distributional signatures, making retrospective decryption particularly harmful~\cite{Bai2024, Shiyi2025}.
+
+With NIST standardization of module-lattice key encapsulation mechanism primitives (ML-KEM) for key establishment and module-lattice-based digital signature algorithm (ML-DSA) for signatures~\cite{nist203, nist204}, the open problem is no longer whether quantum-resistant cryptography exists, but rather how to integrate it into realistic healthcare federated learning pipelines \emph{without breaking deployability}. This includes understanding where overhead concentrates (artifact sizes vs computation), how overhead scales with client cohort size, how it impacts time-to-accuracy under strict training budgets, and how constrained devices and high-latency links shift these trade-offs.
+
+Even perfect encryption does not hide the \emph{shape} of communication. Packet sizes, timing, burstiness, inter-arrival distributions, and protocol-stage transitions are typically visible to any on-path observer and are often sufficient for accurate inference~\cite{Shuvo2025}. In healthcare federated learning, this metadata can become clinically meaningful. For example, the traffic patterns of ECG vs. inertial sensing differ; the size and cadence of updates can correlate with model architecture, sampling rates, cohort participation, or emergency-triggered monitoring. An attacker who cannot decrypt payloads may still infer the modality, site, or activity regime, enabling re-identification or sensitive attribute inference in high-risk settings~\cite{Shuvo2025}.
+
+This study, therefore, treats privacy in quantum-resilient federated learning as a dual objective:
+\begin{enumerate}
+    \item \textbf{Quantum-resilient confidentiality and integrity} for the FL control plane and secure aggregation coordination; and
+    \item \textbf{Metadata-leakage mitigation} that reduces traffic-analysis inference accuracy under realistic attacker observation.
+\end{enumerate}
+Importantly, metadata defenses are not ``free'' either. Padding and rate shaping consume bandwidth and can inflate round-trip time. A deployable design requires measuring these trade-offs and providing policy knobs for clinicians and operators.
+Healthcare federated learning is not deployed on homogeneous clusters. Clients range from hospital servers and desktops to gateways and battery-powered IoMT endpoints~\cite{Hizem2025}. Networks include wired institutional links, mobile networks, and, in remote regions, \textcolor{blue}{non-terrestrial networks (NTN)} such as satellite links with high round-trip time (RTT) and constrained throughput~\cite{Amin2025, Junsuk2025}. These conditions can dominate FL round time and amplify control-plane overhead if key establishment or attestation is repeated too frequently. Therefore, evaluating PQC for healthcare FL requires not only micro-benchmarks of cryptographic primitives but also system-level analysis across device tiers and network regimes, including \textcolor{blue}{NTN} profiles.
+
+This paper makes the following contributions:
+\begin{enumerate}
+    \item \textbf{Hybrid ECDH and ML-KEM key establishment and per-round ratcheting for FL:}
+    Proposes a transition-ready hybrid design that derives secrets from both classical ECDH and ML-KEM, and introduces a per-round ratchet with secure deletion to provide forward secrecy across FL rounds under harvest-now, decrypt-later~\cite{Stebila2024}.
+    
+    \item \textbf{A measurement-driven characterization of PQC costs in healthcare FL:}
+    Quantify key and ciphertext overhead, timing micro-benchmarks and tail distributions, bandwidth scaling with client count, round-budget feasibility, time-to-accuracy inflation, and energy costs across parameter sets and device classes.
+    
+    \item \textbf{Traffic-analysis threat quantification and padding defenses:}
+    Identify the dominant traffic features enabling inference (like size and timing) and evaluate padding strategies that reduce attacker accuracy, while explicitly reporting overhead to support risk-based deployment policies~\cite{Shuvo2025}.
+    
+    \item \textbf{Robustness under non-terrestrial networks profiles and ML-DSA authentication overhead:}
+    Evaluate how high-latency/low-bandwidth regimes reshape round-time breakdown and convergence time~\cite{Amin2025}, and measure ML-DSA signature timing to guide practical zero-trust enrollment and session authentication policies.
+\end{enumerate}
+
+The remainder of this paper is organized as follows. 
+Section~\ref{sec:background} reviews federated learning, secure aggregation, post-quantum cryptography, traffic analysis, and non-terrestrial network (NTN) considerations. 
+Section~\ref{sec:system_design} defines the system and adversary models and presents the proposed protocol stack, addressing HNDL and metadata leakage through hybrid key establishment, per-round ratcheting, and padding defenses. 
+Section~\ref{sec:cost_method} presents analytic cost models and the experimental methodology, including implementation details, datasets, and network profiles. 
+Section~\ref{sec:results_discussion} analyzes the experimental results and discusses deployment implications for healthcare systems.
+Section~\ref{sec:conclusion} concludes the study and outlines future work.
+
+
+
+\section{Background and Related Work}
+\label{sec:background}
+
+This section reviews recent literature relevant to quantum-resilient healthcare federated learning, with emphasis on federated learning orchestration, secure aggregation, post-quantum cryptography integration, traffic-analysis threats, and deployment under constrained and non-terrestrial network conditions. Rather than listing prior work descriptively, the discussion analyzes design assumptions and limitations, motivating the need for a holistic, system-level approach.
+
+\subsection{Federated learning and the orchestration control plane}
+
+Federated Learning has matured from a conceptual privacy-preserving paradigm into a deployable distributed learning framework, with increasing focus on orchestration, scalability, and heterogeneity. Recent surveys and architectural analyses provide a systematic view of modern FL systems. A comprehensive architectural survey categorizes FL systems by orchestration models, client heterogeneity, and communication protocols, highlighting that most production FL deployments rely on centralized server coordination and long-lived, secure channels~\cite{Atlam2025}.
+End-to-end analyses of FL pipelines further identify the orchestration control plane comprising client enrollment, authentication, key establishment, and synchronization as a primary bottleneck for scalability and robustness~\cite{Li2020}. While these studies emphasize communication efficiency and system reliability, they implicitly assume classical public-key cryptographic primitives, leaving long-term security under quantum adversaries unaddressed. In healthcare-specific FL deployments, orchestration security is often treated as an implementation detail and delegated to standard TLS-based channels \cite{Rieke2020medicalfl}. Although effective against classical attackers, such assumptions are insufficient under the HNDL threat model enabled by quantum computing \cite{nist203}. As a result, existing FL orchestration research lacks explicit consideration of quantum-resilient control-plane security and its system-level cost.
+
+\subsection{Secure aggregation and its cryptographic dependencies}
+
+Secure aggregation (SecAgg) is a cornerstone of privacy-preserving FL, preventing the server from inspecting individual client updates. The classical masking-based protocol introduced by Bonawitz \emph{et al.} remains the foundation of most deployed systems and relies on Diffie–Hellman-style key exchange to derive pairwise secrets~\cite{bonawitz2017secagg}. While secure under classical assumptions, this design becomes vulnerable under HNDL, as recorded key-exchange traffic can be retrospectively decrypted once quantum-capable adversaries emerge \cite{nist203}. 
+
+To address this vulnerability, early post-quantum secure aggregation protocols replace classical Diffie–Hellman with lattice-based key encapsulation mechanisms \cite{yang2023pqsecagg}. Although these approaches demonstrate cryptographic feasibility, evaluation is limited primarily to primitive-level correctness and does not examine bandwidth scaling, round deadlines, or energy overhead in realistic FL deployments.
+More recent surveys systematically compare secure aggregation protocols and identify persistent gaps in forward secrecy, robustness under client dropout, and compatibility with heterogeneous devices~\cite{Chouhan2024secagg}. Notably, many post-quantum secure aggregation proposals still assume static session keys and omit per-round forward secrecy, leaving extended exposure windows under partial compromise. In healthcare, Federated Learning, which can leak sensitive patient data during model updates, requires secure aggregation integrated with quantum-resilient key management and forward secrecy. Current approaches fail to jointly address these long-term confidentiality requirements across successive training rounds.
+
+\subsection{Post-quantum cryptography in federated learning}
+
+The NIST standardization of post-quantum cryptography has accelerated research on quantum-resilient distributed systems~\cite{nist203, nist204}. Several studies have explored integrating post-quantum cryptography into FL pipelines. For instance, post-quantum FL frameworks integrating CRYSTALS-Kyber and Dilithium into the FL communication stack demonstrate acceptable latency overhead in collaborative intelligence scenarios~\cite{Rongxin2025}. However, these studies primarily target cloud-based deployments and do not consider constrained devices or metadata leakage. Other works analyze post-quantum secure FL in distributed cloud environments, comparing Kyber- and Falcon-based designs and highlighting latency–accuracy trade-offs~\cite{Palmer2025pqcloudfl}. While informative, such evaluations typically assume stable, low-latency terrestrial networks and do not consider long-running FL rounds, secure aggregation coordination, or forward secrecy.
+
+Blockchain-integrated PQC-FL frameworks further combine post-quantum signatures with distributed ledgers to enhance auditability and trust~\cite{pqs2025bfl}. Although effective for traceability, these approaches introduce additional communication and consensus overhead, limiting their suitability for latency-sensitive healthcare FL. Most existing PQC-FL studies demonstrate feasibility but essentially treat post-quantum cryptography as a drop-in replacement. There remains a limited understanding of how standardized PQC primitives affect FL convergence time, round budgets, energy consumption, and deployability across heterogeneous healthcare environments.
+
+\subsection{Traffic analysis and metadata leakage in encrypted FL systems}
+
+Encryption alone does not prevent information leakage through communication metadata. Traffic analysis exploits packet sizes, timing, burst patterns, and protocol-stage transitions to infer sensitive attributes, even when payloads are encrypted. Prior work in IoT and privacy-enhancing technologies shows that encrypted traffic can be classified with high accuracy using metadata alone~\cite{zang2024flip}.
+Zang et al.~\cite{zang2024flip} demonstrate that applying federated learning to traffic analysis shows that communication patterns remain highly informative even under encrypted channels, underscoring the expressive power of metadata. Although such work focuses on inference rather than defense, it highlights the severity of metadata leakage.
+
+Padding-only defenses, including adversarial padding and random segmentation, significantly reduce inference accuracy by obfuscating packet-size distributions, at the cost of increased bandwidth consumption~\cite{holland2024detorrent, alyami2023random}. These defenses, however, are not designed for FL pipelines and do not account for round synchronization, secure aggregation, or learning convergence. Healthcare FL literature has largely overlooked traffic analysis, implicitly assuming that encrypted model updates suffice for privacy. This assumption is particularly problematic for sensitive modalities such as ECG, where traffic patterns may correlate with clinical events. Consequently, quantum-resilient FL designs must treat metadata leakage as a first-class threat and quantify the trade-offs introduced by padding defenses.
+
+Table~\ref{tab:related_work_comparison} summarizes how existing literature addresses key dimensions relevant to quantum-resilient healthcare FL.
+\begin{table*}[!htbp]
+\centering
+\caption{Comprehensive Comparison of Federated Learning Frameworks and Security Schemes}
+\label{tab:related_work_comparison}
+\scalebox{0.86}{
+\begin{tabular}{|p{2cm}|p{2.2cm}|c|p{1.5cm}|c|p{2.2cm}|c|c|p{1.3cm}|c|p{2cm}|}
+\hline
+\textbf{Category} & \textbf{Study} & \textbf{Year(s)} & \textbf{Domain} & \textbf{PQC} & \textbf{PQC Primitive(s)} & \textbf{HNDL} & \textbf{Forward Secrecy} & \textbf{Secure aggregation} & \textbf{Metadata} & \textbf{Evaluation Scope} \\ \hline
+
+\multirow{3}{2cm}{Classical FL Orchestration} & Li et al. \cite{Li2020} & 2020 & General & \texttimes & N/A & \texttimes & \texttimes & \texttimes & \texttimes & Theoretical \\ \cline{2-11}
+ & Rieke et al. \cite{Rieke2020medicalfl} & 2020 & Healthcare & \texttimes & N/A & \texttimes & \texttimes & \texttimes & \texttimes & Clinical \\ \cline{2-11}
+ & Atlam et al. \cite{Atlam2025} & 2025 & IoT/Apps & \texttimes & N/A & \texttimes & \texttimes & \texttimes & \texttimes & Survey \\ \hline
+
+\multirow{3}{2cm}{Secure Aggregation} & Bonawitz et al. \cite{bonawitz2017secagg} & 2017 & Mobile & \texttimes & DH-based & \texttimes & \texttimes & \checkmark & \texttimes & System \\ \cline{2-11}
+ & Yang et al. \cite{yang2023pqsecagg} & 2023 & Distributed & \checkmark & RLWE & \texttimes & \texttimes & \checkmark & \texttimes & Algorithmic \\ \cline{2-11}
+ & Chouhan et al. \cite{Chouhan2024secagg} & 2024 & IoT/Edge & \checkmark & Lattice-mix & \texttimes & \texttimes & \checkmark & \texttimes & Survey \\ 
+ \hline
+
+\multirow{3}{2cm}{PQC-FL Frameworks} & Xu et al. \cite{Rongxin2025} & 2023 & Blockchain & \checkmark & RLWE & \checkmark & \texttimes & \checkmark & \texttimes & Simulation \\ \cline{2-11}
+ & Palmer et al. \cite{Palmer2025pqcloudfl} & 2025 & Cloud & \checkmark & NIST Drafts & \texttimes & \texttimes & \checkmark & \texttimes & Prototype \\ \cline{2-11}
+ & Commey et al. \cite{pqs2025bfl} & 2025 & Blockchain & \checkmark & Lattice/Hash & \texttimes & \texttimes & \texttimes & \texttimes & Framework \\ 
+ \hline
+
+\multirow{3}{2cm}{Traffic Analysis Defenses} & Alyami et al. \cite{alyami2023random} & 2023 & Network & N/A & N/A & \texttimes & N/A & \texttimes & \checkmark & Trace-based \\ \cline{2-11}
+ & Holland et al. \cite{holland2024detorrent} & 2023 & Web/Tor & N/A & N/A & \texttimes & N/A & \texttimes & \checkmark & Packet-level \\ \cline{2-11}
+ & Zang et al. \cite{zang2024flip} & 2024 & IoT & \texttimes & N/A & \texttimes & \texttimes & \texttimes & \checkmark & In-Network \\ \hline
+
+FL over NTN & Amin et al. \cite{Amin2025} & 2025 & Satellite & \texttimes & N/A & \checkmark & \texttimes & \texttimes & \texttimes & Network Sim \\ 
+\hline
+
+All & This Study & \textbf{2025} & \textbf{Healthcare} & \checkmark & \textbf{ML-KEM, ML-DSA} & \checkmark & \checkmark & \checkmark & \checkmark & \textbf{System-Level} \\ 
+\hline
+\end{tabular}}
+\end{table*}
+
+\subsection{Non-terrestrial networks and remote healthcare deployments}
+
+Federated learning is increasingly deployed in environments with constrained connectivity, including rural healthcare, maritime monitoring, and disaster-response scenarios. Non-terrestrial networks (NTN), such as satellite-based links, introduce high round-trip latency, limited bandwidth, and intermittent availability~\cite{Mukisa}. Recent studies on FL over high-latency and satellite-assisted networks show that communication latency can dominate round time and significantly slow convergence~\cite{Amin2025}. These effects amplify the cost of control-plane operations, including cryptographic handshakes and key refresh. Despite growing interest in FL over NTN, existing PQC-FL studies predominantly assume terrestrial network conditions. As a result, the interaction between post-quantum cryptographic overhead and high-latency links remains poorly understood. For healthcare applications, where timely model updates may be critical, evaluating quantum-resilient FL under NTN conditions is essential for realistic deployability assessment.
+
+\subsection{Summary of gaps in existing literature}
+Existing research addresses individual components of secure and quantum-aware federated learning but does not jointly consider quantum-resilient cryptography, secure aggregation, metadata leakage, energy constraints, and high-latency network environments. This study addresses these gaps by treating quantum-resilient healthcare federated learning as an integrated systems problem rather than a collection of isolated mechanisms.
+
+\begin{figure*}[!htpb]
+\centering
+\includegraphics[width=\textwidth]{assets/PQC-FL-System-Arch.png}
+\caption{QMetaSafe Proposed System Architure}
+\label{fig:Syst-arc}
+\end{figure*}
+
+
+\section{System, Threat Model, and Protocol Design}
+\label{sec:system_design}
+
+This section formalizes the operational environment, adversarial landscape, and cryptographic constructs governing the quantum-resilient healthcare Federated Learning (FL) framework. The design explicitly addresses the ``Harvest Now, Decrypt Later'' (HNDL) threat model by integrating hybrid lattice-based cryptography with state-dependent re-keying mechanisms, ensuring long-term confidentiality for sensitive medical data even against future quantum adversaries. Figure ~\ref{fig:Syst-arc} shows the QMetaSafe proposed system model. 
+
+\subsection{Formal System Model and Optimization Objective}
+The system comprises a centralized orchestration server $\mathcal{S}$ and a set of $N$ heterogeneous clients $\mathcal{C} = \{C_1, \dots, C_N\}$. Clients represent diverse entities ranging from high-compute hospital servers to resource-constrained Internet of Medical Things (IoMT) devices \cite{Rieke2020medicalfl, Li2020}. Each client $C_i$ possesses a local, private dataset $\mathcal{D}_i = \{(x_{i,j}, y_{i,j})\}_{j=1}^{|D_i|}$, where $x \in \mathcal{X}$ represents the input feature space (e.g., high-dimensional biosignals, genomic sequences) and $y \in \mathcal{Y}$ represents the corresponding clinical labels.
+
+The data distribution $\mathcal{P}_i$ varies significantly across clients ($\mathcal{P}_i \neq \mathcal{P}_j$), reflecting the non-Independent and Identically Distributed (non-IID) nature inherent to healthcare data. The global objective is to minimize a loss function $f(w)$ over the global model parameters $w \in \mathbb{R}^d$:
+
+\begin{equation}
+\begin{aligned}
+\min_{w \in \mathbb{R}^d} f(w) = \sum_{i=1}^{N} \rho_i F_i(w), \quad \\
+\text{where} \quad F_i(w) = \frac{1}{|\mathcal{D}_i|} \sum_{(x,y) \in \mathcal{D}_i} \ell(w; x, y)
+\end{aligned}
+\end{equation}
+
+Here, $\ell(\cdot)$ denotes the sample-wise loss function (e.g., Cross-Entropy), and $\rho_i = \frac{|\mathcal{D}_i|}{\sum_{j} |\mathcal{D}_j|}$ represents the aggregation weight proportional to the dataset size.
+The learning process iterates over discrete rounds $t \in \{0, \dots, T-1\}$. Communication occurs over a public, untrusted channel subject to full traffic inspection. To accommodate network instability common in remote healthcare deployments, the system assumes an asynchronous capabilities model where the server aggregates updates from a subset of active clients $\mathcal{S}_t \subseteq \mathcal{C}$ once a sufficient quorum is reached\cite{Raeiszadeh2025}.
+
+\subsection{Adversarial Modeling and Security Definitions}
+
+The security analysis is grounded in the \textbf{Global Passive Quantum Adversary} ($\mathcal{A}_{Q}$) model. This adversary extends the classical honest-but-curious model by introducing time-delayed quantum capabilities, specifically targeting the longevity of healthcare data privacy.
+
+\subsubsection{Adversarial Capabilities}
+\paragraph{Network Omniscience} $\mathcal{A}_{Q}$ observes the full transcript $\tau$ of network traffic, including packet timing, sizes, and sequences.
+\paragraph{Unbounded Storage (HNDL)} $\mathcal{A}_{Q}$ captures traffic at time $t_{\text{now}}$ and stores it indefinitely.
+\paragraph{Quantum Supremacy Transition} At a future time $t_{Q} > t_{\text{now}}$, $\mathcal{A}_{Q}$ gains access to a fault-tolerant quantum computer capable of solving the Discrete Logarithm Problem (DLP) and Integer Factorization in polynomial time using Shor’s algorithm.
+\paragraph{Client Compromise}
+At time $t_{\mathrm{corrupt}}$, $\mathcal{A}_Q$ may physically compromise a client device and extract instantaneous internal state, consistent with standard compromise assumptions in forward-secret and post-compromise-secure systems \cite{Kaveri2024}.
+
+
+\subsubsection{Security Definitions}
+The protocol targets \textbf{Post-Quantum Forward Secrecy (PQ-FS)}. Formally, a session key $K_t$ established at round $t$ is defined as PQ-FS secure if, for any adversary $\mathcal{A}_{Q}$ who corrupts a client at $t_{\text{corrupt}} > t$, the advantage in distinguishing $K_t$ from a random string of the same length is negligible:
+\begin{equation}
+\begin{aligned}
+\mathbf{Adv}_{\mathcal{A}_Q}^{\text{PQ-FS}}(\lambda)
+  &= \left| \Pr[\mathcal{A}_Q(\mathrm{Real}) = 1]
+       - \Pr[\mathcal{A}_Q(\mathrm{Random}) = 1] \right| \\
+  &\le \mathsf{negl}(\lambda)
+\end{aligned}
+\end{equation}
+where $\lambda$ is the security parameter. This property ensures that the compromise of a device \textit{today} does not compromise data transmitted \textit{yesterday}, even if the adversary possesses a quantum computer in the future.
+
+\subsection{Hybrid Key Encapsulation Mechanism (KEM)}
+
+To mitigate the risk of algorithmic flaws in nascent post-quantum standards while providing immediate quantum resistance, the system employs a generic hybrid KEM combinator. This approach fuses a classical, well-vetted scheme with a post-quantum scheme.
+
+Let $\Pi_{\text{cl}}$ be a classical KEM (specifically \textbf{ECDH} on curve P-384) and $\Pi_{\text{pq}}$ be a post-quantum KEM (specifically \textbf{ML-KEM-768}). The hybrid shared secret $K_{hyb}$ is derived as follows:
+\begin{equation}
+\begin{aligned}
+(pk_{\text{cl}}, sk_{\text{cl}}) &\leftarrow \mathsf{Gen}_{\text{cl}}(), \quad (pk_{\text{pq}}, sk_{\text{pq}}) \leftarrow \mathsf{Gen}_{\text{pq}}() \\
+c_{\text{cl}}, K_{\text{cl}} &\leftarrow \mathsf{Encap}_{\text{cl}}(pk_{\text{cl}}), \quad c_{\text{pq}}, K_{\text{pq}} \leftarrow \mathsf{Encap}_{\text{pq}}(pk_{\text{pq}}) \\
+K_{hyb} &= \mathsf{HKDF}(K_{\text{cl}} \parallel K_{\text{pq}}, \texttt{context})
+\end{aligned}
+\end{equation}
+This construction ensures that $K_{hyb}$ remains secure if \textit{either} the Discrete Logarithm assumption holds \textit{or} the Module Learning with Errors (MLWE) assumption holds. Here, $\texttt{context}$ is a protocol context string (session identifier, transcript hash, and role tag), while $ct$ denotes the ML-KEM ciphertext. The use of ML-KEM-768 provides security roughly equivalent to AES-192, offering a sufficient conservative margin for the targeted healthcare deployment regime. The classical ECDH component is the part threatened by Shor’s algorithm, whereas the security margin of ML-KEM is commonly discussed relative to generic quantum search costs.
+
+\subsection{Cryptographic Ratcheting and Session Management}
+To enforce forward secrecy across FL rounds and ``self-heal'' after a compromise, a hash-based ratchet mechanism evolves the encryption keys~\cite{Kaveri2024}. This ensures that a key used in round $t$ cannot be derived from the state in round $t+1$. The client state at round $t$ consists of a Chain Key ($CK_t$). The transition function to round $t+1$ utilizes a Hash-based Key Derivation Function (HKDF) to split the entropy into a message key and the next chain key:
+
+\begin{enumerate}
+    \item \textbf{Message Key Derivation:} The encryption key for the model update $\Delta w_i^t$ is derived:
+    \begin{equation}
+    MK_t = \mathsf{HKDF}(CK_t, \text{``msg\_key''} \parallel t)
+    \end{equation}
+    \item \textbf{Ratchet Step:} The chain key is updated for the next round:
+    \begin{equation}
+    CK_{t+1} = \mathsf{HKDF}(CK_t, \text{``next\_chain''})
+    \end{equation}
+    \item \textbf{State Erasure:} Crucially, $CK_t$ and $MK_t$ are securely wiped from memory (e.g., zeroized) immediately after use.
+\end{enumerate}
+This one-way function property guarantees that knowledge of $CK_{t+1}$ (via device seizure) yields no information about $MK_t$ or any prior keys, effectively neutralizing the adversary's retrospective decryption capability. This ratchet alone provides \emph{forward secrecy} for past rounds under secure deletion, but it does \emph{not} provide self-healing or post-compromise security by itself. If an adversary compromises the current chain state, future keys derived solely from that compromised state remain exposed. To address this limitation, the protocol introduces a \emph{refresh epoch} every $R_{\mathrm{ref}}$ rounds (or on explicit suspicion of compromise), during which the client and server execute a fresh hybrid ECDH+ML-KEM re-encapsulation and mix the resulting entropy into the ratchet state.
+
+\begin{algorithm}[!t]
+\caption{Hybrid key establishment and per-round key ratcheting and periodic refresh (client--server)}
+\label{alg:ratchet}
+\begin{algorithmic}[1]
+\Require Client $C$, server $S$, security context $\mathsf{ctx}$,
+refresh interval $R_{\mathrm{ref}}$, initial round index $t \gets 0$
+\Ensure Round keys $\{SK_t\}$ with post-quantum forward secrecy under secure deletion; bounded post-compromise recovery only after refresh
+
+\Statex \textbf{Phase I: One-time handshake (session bootstrap)}
+\State $(pk_{\mathrm{ec}}, sk_{\mathrm{ec}}) \gets \mathsf{ECDH.Gen}()$ \Comment{Client ephemeral ECDH keypair}
+\State $C \rightarrow S : pk_{\mathrm{ec}}$
+\State $K^{\mathrm{ec}} \gets \mathsf{ECDH.Agree}(sk_{\mathrm{ec}}, pk_{\mathrm{ec}}^{S})$ \Comment{Classical shared secret (if server provides $pk_{\mathrm{ec}}^{S}$)}
+
+\State $(pk_{\mathrm{pq}}, sk_{\mathrm{pq}}) \gets \mathsf{ML\text{-}KEM.Gen}()$ \Comment{Client PQ KEM keypair}
+\State $C \rightarrow S : pk_{\mathrm{pq}}$
+\State $(ct, K^{\mathrm{pq}}) \gets \mathsf{ML\text{-}KEM.Encap}(pk_{\mathrm{pq}})$
+\State $S \rightarrow C : ct$
+\State $K^{\mathrm{pq}} \gets \mathsf{ML\text{-}KEM.Decap}(sk_{\mathrm{pq}}, ct)$
+
+\State $CK \gets \mathsf{HKDF}(K^{\mathrm{ec}} \parallel K^{\mathrm{pq}},\ \mathsf{salt}=\bot,\ \mathsf{info}=\texttt{``CK0''}\parallel \mathsf{ctx})$ \Comment{Initial chain key}
+\State $\mathsf{SecureErase}(sk_{\mathrm{ec}}, sk_{\mathrm{pq}}, K^{\mathrm{ec}}, K^{\mathrm{pq}})$ \Comment{Erase bootstrap secrets}
+
+\Statex \textbf{Phase II: Per-round ratchet (executed each FL round)}
+\While{round $t$ continues}
+    \State $SK_t \gets \mathsf{HKDF}(CK,\ \mathsf{salt}=\bot,\ \mathsf{info}=\texttt{``RoundKey''}\parallel t \parallel \mathsf{ctx})$
+    \State Use $SK_t$ for round-$t$ channel protection
+    \State control-plane integrity (e.g., AEAD + transcript binding)
+    \State $CK' \gets \mathsf{HKDF}(CK,\ \mathsf{salt}=\bot,\ \mathsf{info}=\texttt{``NextCK''}\parallel \mathsf{ctx})$
+    \If{$(t+1) \bmod R_{\mathrm{ref}} = 0$}
+        \State $(pk_{\mathrm{ec}}^{r}, sk_{\mathrm{ec}}^{r}) \gets \mathsf{ECDH.Gen}()$
+        \State $(pk_{\mathrm{pq}}^{r}, sk_{\mathrm{pq}}^{r}) \gets \mathsf{ML\text{-}KEM.Gen}()$
+        \State Execute fresh hybrid re-encapsulation to obtain $K^{\mathrm{ec,ref}}_t, K^{\mathrm{pq,ref}}_t$
+        \State $K^{\mathrm{ref}}_t \gets \mathsf{HKDF}(K^{\mathrm{ec,ref}}_t \parallel K^{\mathrm{pq,ref}}_t,\ \mathsf{salt}=\bot,\ \mathsf{info}=\texttt{``Refresh''}\parallel t \parallel \mathsf{ctx})$
+        \State $CK' \gets \mathsf{HKDF}(CK' \parallel K^{\mathrm{ref}}_t,\ \mathsf{salt}=\bot,\ \mathsf{info}=\texttt{``Reseed''}\parallel t \parallel \mathsf{ctx})$
+        \State $\mathsf{SecureErase}(sk_{\mathrm{ec}}^{r}, sk_{\mathrm{pq}}^{r}, K^{\mathrm{ec,ref}}_t, K^{\mathrm{pq,ref}}_t, K^{\mathrm{ref}}_t)$
+    \EndIf
+    \State $\mathsf{SecureErase}(CK, SK_t)$
+    \State $CK \gets CK'$; $t \gets t+1$
+\EndWhile
+\end{algorithmic}
+\end{algorithm}
+
+\begin{figure}[!htpb]
+\centering
+\includegraphics[width=0.98\linewidth]{assets/qsafe-phase1.png}
+\caption{Message key derivation flow between a server and client (Phase I).}
+\label{phase1_handshake}
+\end{figure}
+
+
+Algorithm~\ref{alg:ratchet} specifies the hybrid session bootstrap and the per-round ratchet used to derive round keys with post-quantum forward secrecy. The algorithm ensures that compromise of a client or server at any time $t$ does not enable retrospective decryption of prior rounds, assuming secure deletion of obsolete chain keys. This design directly mitigates harvest-now–decrypt-later attacks while avoiding repeated full handshakes throughout rounds. Figure~\ref{phase1_handshake} explicitly illustrates Phase I (client--server bootstrap), while the algorithm keeps executable details for both Phase I and Phase II.
+
+\subsection{Post-Quantum Secure Aggregation with Masking}
+To prevent the server from observing individual client updates during aggregation, the protocol adopts a lattice-based variation of the additive secret sharing scheme based on pairwise shared secrets. Here, $\Delta w_i^t$ denotes the local model-update vector of client $i$ at round $t$. The client-side masking procedure is summarized in Algorithm~\ref{alg:secagg}.
+\begin{algorithm}[t]
+\caption{PQC-secured pairwise masking for secure aggregation (client $i$)}
+\label{alg:secagg}
+\begin{algorithmic}[1]
+\Require Cohort $\mathcal{C}$, client index $i$, round index $t$, local update vector $\Delta w_i^t \in \mathbb{Z}_R^d$
+\Require Pairwise shared secrets $\{s_{ij}\}_{j\in\mathcal{C}\setminus\{i\}}$ derived from ML-KEM/hybrid handshake
+\Ensure Masked update $\widetilde{\Delta w_i^t}$ that cancels under aggregation
+
+\State $\mathbf{mask} \gets \mathbf{0}^d$
+\ForAll{$j \in \mathcal{C} \setminus \{i\}$}
+    \State $k_{ij} \gets \mathsf{KDF}(s_{ij},\ \mathsf{info}=\texttt{``MaskSeed''}\parallel i \parallel j \parallel t)$
+    \State $\mathbf{p}_{ij}^t \gets \mathsf{PRG}(k_{ij}) \in \mathbb{Z}_R^d$ \Comment{Round-dependent mask vector}
+    \If{$i < j$}
+        \State $\mathbf{mask} \gets \mathbf{mask} + \mathbf{p}_{ij}^t \pmod R$
+    \Else
+        \State $\mathbf{mask} \gets \mathbf{mask} - \mathbf{p}_{ij}^t \pmod R$
+    \EndIf
+\EndFor
+\State $\widetilde{\Delta w_i^t} \gets (\Delta w_i^t + \mathbf{mask}) \bmod R$
+\State $\mathsf{SecureErase}(\mathbf{mask}, \{\mathbf{p}_{ij}^t\})$
+\State \Return $\widetilde{\Delta w_i^t}$
+\end{algorithmic}
+\end{algorithm}
+For every pair of clients $(u, v)$ where $u < v$, a pairwise seed $s_{u,v}$ is established via the hybrid ML-KEM exchange. During round $t$, client $u$ expands this seed into a pseudorandom masking vector $\mathbf{p}_{u,v}^t$ using a quantum-resistant Pseudo-Random Generator (PRG), such as SHAKE-256: 
+\begin{equation}
+\mathbf{p}_{u,v}^t = \mathsf{PRG}(s_{u,v} \parallel t)
+\end{equation}
+The masked update $\tilde{w}_u^t$ uploaded to the server is computed as:
+\begin{equation}
+\tilde{w}_u^t = \Delta w_u^t + \sum_{v > u} \mathbf{p}_{u,v}^t - \sum_{v < u} \mathbf{p}_{v,u}^t \pmod R
+\end{equation}
+Here, client $u$ adds masks shared with clients indexed higher than $u$ and subtracts masks shared with clients indexed lower than $u$. Upon aggregation by the server, the masks cancel out perfectly:
+
+\begin{equation}
+\sum_{u \in \mathcal{S}_t} \tilde{w}_u^t = \sum_{u \in \mathcal{S}_t} \Delta w_u^t + \underbrace{\sum_{u} \sum_{v>u} (\mathbf{p}_{u,v}^t - \mathbf{p}_{u,v}^t)}_{= 0} \pmod R
+\end{equation}
+
+This reveals only the aggregate global update $\sum \Delta w_u^t$, ensuring that individual model updates remain mathematically concealed from the server. As shown in Algorithm~\ref{alg:secagg}, the additive masks cancel out during aggregation at the server, revealing only the sum of updates while keeping each individual $\Delta w_i$ information-theoretically hidden from the aggregator.
+
+\subsection{Protocol Algorithmic Specification}
+
+The client-side execution flow as shown in algorithm \ref{alg:client_fl} strictly enforces the ordering of training, encryption, and key evolution. The use of \textbf{ML-DSA} (Module-Lattice-Based Digital Signature Algorithm) ensures that authentication tags cannot be forged by quantum actors.
+
+\begin{algorithm}[H]
+\caption{Quantum-Resilient Client FL Procedure}
+\label{alg:client_fl}
+\begin{algorithmic}[1]
+\Require Initial Chain Key $CK_0$, Global Model $w_0$, Pairwise Seeds $\{s_{ij}\}$
+\For{$t = 0 \dots T-1$}
+    \State \textbf{Download \& Authenticate:}
+    \State \quad Receive global parameters $w_t$ and signature $\sigma_t$ from Server $\mathcal{S}$
+    \State \quad \textbf{Verify} $\mathsf{ML\text{-}DSA.Verify}(pk_{\mathcal{S}}, w_t, \sigma_t)$
+
+    \State \textbf{Local Training:}
+    \State \quad $\Delta w_i^t \gets w_t - \mathsf{SGD}(w_t, \mathcal{D}_i, \eta)$
+
+    \State \textbf{Key Derivation (Ratchet):}
+    \State \quad $MK_t \gets \mathsf{HKDF}(CK_t, \texttt{update}\parallel t)$
+    \State \quad $CK_{t+1} \gets \mathsf{HKDF}(CK_t, \texttt{ratchet})$
+
+    \State \textbf{Secure Aggregation Masking:}
+    \State \quad $\mathbf{mask} \gets \mathbf{0}^d$
+    \For{$j \in \mathcal{C} \setminus \{i\}$}
+        \If{$i < j$}
+            \State \quad $\mathbf{mask} \gets \mathbf{mask} + \mathsf{PRG}(s_{ij}\parallel t)$
+        \Else
+            \State \quad $\mathbf{mask} \gets \mathbf{mask} - \mathsf{PRG}(s_{ij}\parallel t)$
+        \EndIf
+    \EndFor
+    \State \quad $y_i^t \gets (\Delta w_i^t + \mathbf{mask}) \bmod R$
+
+    \State \textbf{Encryption \& Upload:}
+    \State \quad $C_i^t \gets \mathsf{AES\text{-}256\text{-}GCM}_{MK_t}(y_i^t)$
+    \State \quad $\mathsf{Send}(\mathcal{S}, C_i^t)$
+
+    \State \textbf{Security Cleanup:}
+    \State \quad $\mathsf{SecureErase}(CK_t, MK_t, \Delta w_i^t, y_i^t, \mathbf{mask})$
+\EndFor
+\end{algorithmic}
+\end{algorithm}
+
+This algorithmic structure ensures that at no point does the client retain keys longer than necessary, and all traffic, both control signals and data payloads, is protected by cryptographic primitives resilient to quantum cryptanalysis.
+
+\subsection{Functional interpretation of the mathematical model}
+To strengthen the connection between the formalism and executable behavior, we map each key equation to its operational role in Algorithms 1, 2, and 3:
+\begin{itemize}
+\item \textbf{Optimization objective (Eq. 1):} Defines the target of federated optimization; Algorithm~3 realizes this objective through local SGD and weighted aggregation rounds.
+\item \textbf{PQ-forward secrecy advantage (Eq. 2):} Captures the security goal under delayed quantum capability; Algorithm~1 enforces this property through one-way key evolution and secure erasure.
+\item \textbf{Hybrid KEM combiner (Eq. 3):} Formalizes entropy fusion from classical and post-quantum sources; Phase I of Algorithm~1 instantiates this as a concrete two-channel bootstrap.
+\item \textbf{Ratcheting equations (Eq. 4--5):} Specify per-round key derivation and state transition; Phase II of Algorithm~1 applies them before each encrypted upload.
+\item \textbf{Masking/aggregation equations (Eq. 6--9):} Express pairwise mask construction and cancellation invariants; Algorithm~2 and the masking block of Algorithm~3 implement these invariants to hide individual updates.
+\end{itemize}
+This mapping makes explicit how each mathematical component drives protocol behavior and measurable system outcomes (latency, bandwidth, energy, and leakage reduction) in the target healthcare FL setting.
+
+
+
+\section{Analytic Cost Modeling and Experimental Methodology}
+\label{sec:cost_method}
+
+This section develops analytic models to characterize the communication, latency, and energy costs introduced by PQC in federated learning, and then describes the experimental methodology used to empirically validate these models. The analysis explicitly distinguishes between control-plane and data-plane overheads and links theoretical cost drivers to measurable system behavior under realistic healthcare and network settings.
+
+\subsection{Notation and modeling assumptions}
+
+Table~\ref{tab:notation} summarizes the notation used throughout the cost analysis. The focus is on server-orchestrated FL deployments with optional secure aggregation, hybrid classical--post-quantum key establishment, and per-round key ratcheting.
+
+\begin{table}[H]
+\centering
+\caption{Notation for analytic cost modeling.}
+\label{tab:notation}
+\begin{tabular}{|p{1.2cm}|p{5.8cm}|}
+\hline
+\textbf{Symbol} & \textbf{Meaning} \\ \hline
+$N$ & Number of participating clients in a training round (cohort size) \\ \hline
+$S_m$ & Size of a single model update payload (bytes) \\ \hline
+$S_{pk}, S_{ct}$ & Public key and ciphertext sizes for KEM-based key exchange (bytes) \\ \hline
+$S_{\sigma}$ & Digital signature size (bytes) \\ \hline
+$L$ & One-way or round-trip link latency component (seconds) \\ \hline
+$B_w$ & Available link bandwidth (bytes/s) \\ \hline
+$T_{\textsf{local}}$ & Local training time per client per round \\ \hline
+$T_{\textsf{crypto}}$ & Cryptographic processing time per round or session \\ \hline
+$E_{\textsf{crypto}}$ & Energy consumed by cryptographic operations per round or session \\ \hline
+\end{tabular}
+\end{table}
+
+Unless otherwise stated, analytic expressions capture dominant terms and omit lower-order constants. The objective is not cycle-accurate prediction but identification of scaling behavior and bottlenecks that determine deployability.
+
+\subsection{Control-plane handshake cost}
+
+Key establishment and authentication primarily affect the control plane. In a server-orchestrated setting, a single client--server KEM handshake consists of transmission of a public key followed by a ciphertext response. The byte cost of one such exchange is approximated as
+\begin{equation}
+S_{\textsf{HS}}^{(1)} \approx S_{pk} + S_{ct}
+\end{equation}
+
+For a cohort of $N$ clients, assuming independent handshakes, the total handshake overhead scales linearly:
+\begin{equation}
+S_{\textsf{HS}}^{(N)} \approx N \cdot (S_{pk} + S_{ct})
+\label{eq:hsN}
+\end{equation}
+
+Hybrid designs introduce an additional classical public key component, but this contribution is typically negligible relative to lattice-based KEM sizes. The model highlights that handshake overhead is proportional to cohort size and motivates amortization strategies such as multi-round reuse of chain keys or gateway-mediated aggregation.
+
+\subsection{Per-round bandwidth model}
+
+The dominant data-plane cost in FL is typically the upload of local model updates. The total per-round transmitted volume is modeled as
+\begin{equation}
+S_{\textsf{round}} \approx N \cdot S_m + S_{\textsf{ctrl}}(N),
+\label{scaling-round}
+\end{equation}
+where $S_{\textsf{ctrl}}(N)$ captures all control-plane traffic incurred during the round, including ratchet synchronization, authentication tokens, secure aggregation metadata, and optional padding.
+
+In classical FL, $S_{\textsf{ctrl}}$ is often negligible relative to $N \cdot S_m$. Under PQC and metadata-leakage defenses, however, $S_{\textsf{ctrl}}$ can become non-trivial, especially for small models or constrained links. This interaction motivates empirical evaluation across different model sizes and cohort scales.
+
+\subsection{Round-time decomposition}
+
+End-to-end training latency is governed by the slowest component in the round pipeline. The round time is decomposed as
+\begin{equation}
+T_{\textsf{round}} \approx T_{\textsf{down}} + T_{\textsf{local}} + T_{\textsf{up}} + T_{\textsf{agg}} + T_{\textsf{crypto}},
+\end{equation}
+where $T_{\textsf{down}}$ and $T_{\textsf{up}}$ denote model download and upload times, $T_{\textsf{agg}}$ denotes server-side aggregation time, and $T_{\textsf{crypto}}$ captures cryptographic computation and synchronization delays.
+
+Under high-latency or non-terrestrial network (NTN) conditions, $L$ dominates transmission delays and amplifies the cost of control-plane round trips. Consequently, key refresh frequency, signature placement, and acknowledgment behavior become first-order design parameters rather than secondary optimizations.
+
+\subsection{Energy consumption model}
+
+Energy efficiency is critical for IoMT endpoints and edge gateways. The per-round energy expenditure is modeled as
+\begin{equation}
+E_{\textsf{round}} \approx E_{\textsf{train}} + E_{\textsf{comm}} + E_{\textsf{crypto}}.
+\end{equation}
+
+For cryptographic operations, energy consumption is decomposed as
+\begin{equation}
+E_{\textsf{crypto}} \approx n_{\textsf{kg}}E_{\textsf{kg}} + n_{\textsf{enc}}E_{\textsf{enc}} + n_{\textsf{dec}}E_{\textsf{dec}} + n_{\sigma}E_{\sigma},
+\end{equation}
+where $E_{\textsf{kg}}, E_{\textsf{enc}}, E_{\textsf{dec}}, E_{\sigma}$ denote the energy cost of key generation, encapsulation, decapsulation, and digital signatures, respectively, and the multiplicities depend on cohort size, re-key policies, and authentication frequency.
+
+This formulation enables attribution of energy overhead to specific cryptographic primitives and supports comparison between PQC-secured and classical deployments.
+
+
+\subsection{Experimental setup and implementation}
+
+The analytic models are validated using a federated learning simulation environment with a modular security layer supporting classical, PQC-only, and hybrid cryptographic configurations. Learning hyperparameters (optimizer, local epochs, batch size), client selection, and dataset preprocessing are held constant across security modes to isolate cryptographic and traffic-shaping effects.
+
+Cryptographic operations are instrumented at fine granularity, recording both average latency and tail behavior (e.g., percentile distributions) for key generation, encapsulation, decapsulation, and signature operations. Network parameters (latency $L$, bandwidth $B_w$, and loss) are configurable to emulate both terrestrial and NTN-like profiles, enabling controlled analysis of round-time amplification under constrained links.
+
+\subsection{Workloads and datasets}
+\label{subsec:datasets}
+
+Experiments use three time-series workloads chosen to represent realistic healthcare and wearable-sensing conditions while producing heterogeneous traffic patterns and convergence dynamics in federated learning. Two workloads are based on widely used human activity recognition (HAR) datasets collected from inertial measurement units (IMUs), while a third workload provides an ECG-like physiological signal to stress privacy and metadata leakage under a binary classification setting.
+
+Table~\ref{tab:dataset_summary} summarizes the key properties that influence system overhead: sample count, temporal resolution, channel dimension, window length, number of classes, and sensor modality.
+
+\begin{table}[H]
+\centering
+\caption{Datasets used in the evaluation and their system-relevant characteristics.}
+\label{tab:dataset_summary}
+\scalebox{0.96}{
+\begin{tabular}{|p{1cm}|p{0.5cm}|p{1cm}|p{0.9cm}|p{0.8cm}|p{1.5cm}|}
+\hline
+\textbf{Dataset} & \textbf{Type} & \textbf{Samples} & \textbf{Input shape} & \textbf{Classes} & \textbf{Sensors Modality} \\
+\hline
+KU-HAR~\cite{sikder2021kuhar} & Time-series & 20{,}750 & $(6,300)$ & 18 & Smartphone IMU (accel+gyro) \\
+\hline
+PAMAP2 ~\cite{frana2023kagglepamap2} & Time-series & $\sim$3.8M timesteps & $(40,256)$ & 12 & 3 IMUs + heart rate \\
+\hline
+Synthetic ECG & Time-series & generated & $(1,300)$ & 2 & Simulated ECG-like waveform \\
+\hline
+\end{tabular}}
+\end{table}
+
+\subsubsection{KU-HAR}
+
+This is a heterogeneous HAR dataset collected using smartphone accelerometer and gyroscope sensors, reflecting realistic device heterogeneity and user variation~\cite{sikder2021kuhar}. The dataset contains 20{,}750 segmented examples, each consisting of 6 sensor channels (3-axis accelerometer and 3-axis gyroscope) sampled at 100\,Hz over a 3-second window, yielding an input tensor of shape $(6,300)$. The task is 18-class activity classification, covering static postures (e.g., standing, sitting), transitional activities (e.g., stand-to-sit), locomotion (e.g., walk, run), and sports-like motions (e.g., table tennis). KU-HAR is particularly suitable for federated settings because device heterogeneity and participant diversity naturally induce non-IID behavior across clients.
+
+\subsubsection{PAMAP2}
+
+PAMAP2 includes measurements from three body-worn IMUs (hand, chest, ankle) and a heart-rate monitor, producing higher-dimensional multivariate time-series data~\cite{frana2023kagglepamap2}. The evaluation uses a windowed representation with 256 timesteps per segment (2.56 seconds at 100\,Hz) and 50\% overlap (step size 128), resulting in an input shape $(40,256)$. The task is 12-class activity recognition including walking, running, cycling, stair ascent/descent, and domestic activities. Compared to KU-HAR, PAMAP2 yields higher per-sample dimensionality and can increase compute and communication load indirectly via model size and gradient structure, making it useful for stressing bandwidth scaling and convergence behavior under security overhead.
+
+\subsubsection{Synthetic ECG}
+
+A synthetic ECG-like dataset is used to represent physiological sensing where privacy sensitivity is high and metadata leakage can be clinically meaningful. Each sample is a 300-timestep 1D waveform with shape $(1,300)$ and binary labels (normal/abnormal). This workload is designed to provide a controlled setting for traffic-analysis experiments, including padding strategies and feature-importance analysis, because class separability can induce distinct training dynamics and thus potentially distinct communication patterns.
+
+\subsection{Federated data distribution and non-IID partitioning}
+\label{subsec:federated_partitioning}
+
+To emulate realistic healthcare and wearable deployments, datasets are partitioned across simulated clients using both \textit{`independent and identically distributed'} (IID) and non-IID strategies. Let $D$ denote the full dataset and $D_i$ denote the subset assigned to client $C_i$. Partitions are generated using the following strategies:
+
+\begin{itemize}
+\item \textbf{IID (random partition):} Each client receives a uniform random subset of samples.
+\item \textbf{Quantity skew:} Clients receive varying dataset sizes to model unbalanced participation.
+\item \textbf{Label skew:} Clients receive samples drawn from a subset of classes, capturing population and site-specific bias.
+\item \textbf{Feature skew:} Controlled perturbations (e.g., sensor noise or scaling) simulate calibration differences across devices.
+\end{itemize}
+
+A standard train/validation/test split is applied within each dataset prior to federated partitioning, with training used for local optimization, validation for tuning and early stopping (when enabled), and testing for reporting generalization after aggregation.
+
+\subsection{Collected metrics}
+
+The evaluation collects a comprehensive set of metrics, including:
+\begin{itemize}
+\item Cryptographic artifact sizes (keys, ciphertexts, signatures)
+\item Cryptographic timing distributions and tail latency
+\item Per-round bandwidth scaling as a function of $N$
+\item Accuracy versus training rounds and wall-clock time-to-accuracy
+\item Feasible round budgets under latency constraints
+\item Energy consumption breakdown by operation and device class
+\item Traffic-analysis inference accuracy and feature importance
+\item Padding overhead versus privacy gain
+\item Round-time breakdown and convergence behavior under NTN profiles
+\end{itemize}
+
+These metrics directly correspond to the analytic cost terms introduced earlier, enabling cross-validation between theory and measurement.
+
+\subsection{Traffic-analysis evaluation methodology}
+
+To evaluate metadata leakage, an adversary is assumed to observe only encrypted traffic metadata, including packet sizes, timing, and direction. A supervised classifier is trained to infer sensitive attributes such as workload type or client class. Inference accuracy and feature importance are reported as baseline leakage metrics.
+Padding and rate-shaping defenses are then applied, and the evaluation is repeated to quantify the reduction in attacker accuracy relative to the induced bandwidth and latency overhead. This methodology enables principled assessment of the privacy--efficiency trade-off.
+
+\subsection{Linking analytic models to experimental results}
+
+The analytic models serve as a lens for interpreting empirical results rather than as exact predictors. Observed deviations between analytic estimates and measured behavior highlight implementation effects, scheduling artifacts, and network dynamics. Together, the analytic and experimental components provide a comprehensive understanding of when post-quantum-secured federated learning remains practical and where optimization is required.
+
+
+\section{Results, Analysis, and Deployment Implications}
+\label{sec:results_discussion}
+
+This section consolidates empirical findings and their system-level implications, focusing on \emph{(i)} where post-quantum cryptography (PQC) overhead manifests (control plane vs.\ data plane), \emph{(ii)} how overhead scales with cohort size and network regime, and \emph{(iii)} which deployment knobs dominate feasibility in healthcare settings.
+
+Across experiments, hyperparameter learning and preprocessing are kept identical across security modes; therefore, differences in the accuracy-versus-round curves primarily reflect pacing effects (handshakes, synchronization, and per-round communication time) rather than changes in gradient computation. For deployability, the most meaningful outcomes are wall-clock time-to-accuracy, round budget under fixed time windows, energy feasibility on constrained devices, and residual privacy leakage through observable metadata.
+
+% =========================================================
+\subsection{Cryptographic artifact overhead, scaling, and feasibility}
+\label{subsec:rq1}
+
+\subsubsection{Key sizes and control-plane byte growth}
+Figure~\ref{fig:rq1_key_sizes} shows the dominant structural change introduced by PQC in federated learning (FL), \emph{larger key-establishment artifacts}. In the measured configuration, ML-KEM total handshake artifacts (public key + ciphertext) are approximately:
+(i) Kyber512: $\sim 1{,}568$~B, (ii) Kyber768: $\sim 2{,}272$~B, and (iii) Kyber1024: $\sim 3{,}136$~B.
+Classical ECDH artifacts are smaller by an order of magnitude (tens to low hundreds of bytes in typical deployments).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.98\linewidth]{assets/rq1_key_sizes.png}
+\caption{Key exchange overhead: post-quantum vs.\ classical. ML-KEM introduces larger artifacts (public keys and ciphertexts) that increase with security level, inflating control-plane traffic.}
+\label{fig:rq1_key_sizes}
+\end{figure}
+
+This result shows that the overhead is \emph{deterministic and bounded}. It appears mainly in the control plane and can be planned for and amortized via longer-lived sessions and per-round ratcheting.
+
+Figure~\ref{fig:rq1_overhead_breakdown} makes this predictability explicit at cohort size $N=50$. The total volume of handshakes is approximately as shown in Table~\ref{cohortize}:
+
+\begin{table}[H]
+\centering
+\caption{Cryptographic Overhead Breakdown}
+\label{cohortize}
+\scalebox{1.1}{
+\begin{tabular}{|p{1.1cm}|p{5.8cm}|}
+\hline
+Kyber512 & $39$~KB (public-key distribution) $+ 38$~KB (ciphertexts) $\approx 77$~KB \\ \hline
+
+Kyber768 & $58$~KB $+ 53$~KB $\approx 111$~KB \\ \hline
+
+Kyber1024 & $77$~KB $+ 76$~KB $\approx 153$~KB \\ \hline
+\end{tabular}}
+\end{table}
+
+The classical baseline in the same plot is only a few kilobytes. Even the largest PQC handshake in this cohort remains sub-megabyte, the handshake cost is measurable but not inherently prohibitive for cross-silo links, especially when paid infrequently.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.98\linewidth]{assets/rq1_overhead_breakdown.png}
+\caption{Handshake overhead breakdown for $N=50$ clients. Public-key distribution and ciphertext return contribute distinct components, total scaling follows Eq.~\eqref{eq:hsN}.}
+\label{fig:rq1_overhead_breakdown}
+\end{figure}
+
+\subsubsection{Bandwidth scaling with cohort size}
+Figure~\ref{fig:rq1_bandwidth_scaling} quantifies total per-round transmission versus cohort size $N$. At $N=200$, total bandwidth is approximately:
+\begin{itemize}
+\item ECDH: $\sim 19.0$~MB/round
+\item Kyber512: $\sim 19.3$~MB/round
+\item Kyber1024: $\sim 19.7$~MB/round
+\end{itemize}
+Thus, the PQC penalty at $N=200$ is roughly $+0.3$--$0.7$~MB/round (about $1.5\%$--$3.7\%$ in this configuration). This shows that once model updates dominate the data plane, PQC overhead becomes an additive offset rather than a scaling cliff. From a big-data scalability perspective, this result indicates that QMetaSafe remains practical as cohort sizes and aggregate training volumes increase, because the cryptographic overhead scales predictably and is progressively amortized by the much larger volume of model-update traffic. This makes the framework well-suited to moderate-to-large cross-silo healthcare analytics scenarios, such as multi-hospital collaborations and regional federated studies, where data-plane communication dominates control-plane cost. However, this interpretation must be paired with the masking architecture: while handshake overhead scales linearly and remains bounded, pairwise secure aggregation still incurs $\mathcal{O}(N^2)$ coordination cost. Therefore, the present design is most suitable for institutional-scale big-data FL rather than unstructured internet-scale participation, unless supported by gateway mediation, hierarchical aggregation, or other scalable coordination mechanisms.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.98\linewidth]{assets/rq1_bandwidth_scaling.png}
+\caption{Total transmitted bytes per round as a function of cohort size $N$. Data-plane model updates dominate in this configuration. PQC contributes an additive control-plane offset.}
+\label{fig:rq1_bandwidth_scaling}
+\end{figure}
+\subsubsection{ML-KEM timing and tail behavior under heterogeneity}
+Figure~\ref{fig:rq1_kyber_timing} shows that ML-KEM computation costs are sub-millisecond in the measured environment. Table~\ref{tab:crypto_op} shows the mean timings. To improve reproducibility, the timing values were collected on a workstation-class x86-64 host (single-process micro-benchmarking) and, averaged over repeated runs, while embedded energy values were profiled on an ESP32-class simulated device using the same cryptographic parameter sets.
+\begin{table}[H]
+\centering
+\caption{Cryptographic Operation Timing Comparison}
+\label{tab:crypto_op}
+\scalebox{1.1}{
+\begin{tabular}{|p{1.5cm}|p{1.4cm}|p{1.9cm}|p{1.2cm}|}
+\hline
+\textbf{Dataset} & \textbf{KeyGen} & \textbf{Encap/Exchange} & \textbf{Decap}  \\
+\hline
+Kyber512 & $0.12$~ms & $0.15$~ms & $0.18$~ms \\
+\hline
+Kyber768 & $0.20$~ms & $0.25$~ms & $0.30$~ms \\
+\hline
+Kyber1024 & $0.31$~ms & $0.39$~ms & $0.45$~ms \\
+\hline
+\end{tabular}}
+\end{table}
+
+This result is operationally positive. In many deployments, PQC arithmetic is not the dominant bottleneck, network round trips and synchronization dominate end-to-end pacing.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.98\linewidth]{assets/rq1_kyber_timing.png}
+\caption{ML-KEM micro-benchmark timing across parameter sets: key generation, encapsulation, and decapsulation.}
+\label{fig:rq1_kyber_timing}
+\end{figure}
+
+The distributional behavior in Figure~\ref{fig:rq1_keygen_distribution} complements this micro-benchmark timing with Kyber512 key generation concentrating around $ 0.10$--$0.14$~ms, while Kyber1024 concentrates around $0.25$--$0.35$~ms with visible tail mass extending toward $0.38$--$0.40$~ms. The result implies that tail behavior remains in the sub-millisecond regime. Nevertheless, tail-aware scheduling (tiered cohorts, reduced re-key frequency, and ratcheting) reduces exposure to straggler amplification.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.98\linewidth]{assets/rq1_keygen_distribution.png}
+\caption{Distribution of ML-KEM key generation time. Tail latency matters under strict round deadlines and heterogeneous clients.}
+\label{fig:rq1_keygen_distribution}
+\end{figure}
+
+\subsubsection{Convergence curves vs.\ wall-clock time}
+The plot in ~\ref{fig:rq1_accuracy_curves} shows that accuracy-versus-round behavior remains comparable across security modes. The final accuracy converges in the $90$--$95\%$ range, and reaching $90\%$ occurs around $30$ rounds (with modest variation).
+This confirms that adding PQC does not degrade learning quality per round. It primarily affects \emph{how quickly rounds complete}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=1\linewidth]{assets/rq1_accuracy_curves.png}
+\caption{Accuracy versus rounds under different security modes. Per-round learning dynamics remain similar. Differences arise primarily in wall-clock pacing.}
+\label{fig:rq1_accuracy_curves}
+\end{figure}
+
+
+\subsubsection{Energy overhead and device feasibility}
+As shown in Figure~\ref{fig:rq1_energy_breakdown}, PQC energy costs on the ESP32 scale significantly with security levels, rising from approximately $90$~mJ for Kyber512 to $223$~mJ for Kyber1024. Because the energy burden is distributed across all three stages; key generation, encapsulation, and decapsulation, optimizing a single mathematical primitive offers limited system-wide benefits. Instead, the data suggests that the most impactful way to extend battery life is through architectural efficiency rather than micro-optimization. By implementing strategies like key ratcheting and maintaining longer-lived sessions, developers can reduce the frequency of full handshakes, thereby bypassing the cumulative energy `tax' of these PQC operations entirely.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.98\linewidth]{assets/rq1_energy_breakdown.png}
+\caption{Energy cost breakdown by ML-KEM operation (ESP32). Identifies which operations should be amortized and how parameter choice affects energy.}
+\label{fig:rq1_energy_breakdown}
+\end{figure}
+
+Comparing PQC to classical algorithms across various device classes as illustrated in Figure~\ref{fig:rq1_energy_pqc_vs_classical}, reveals a consistent energy inflation of $3\times$. This overhead is visible across the hardware spectrum: energy consumption rises from $0.6$ mJ to $1.8$ mJ on smartphones, $1.6$ mJ to $5.4$ mJ on Raspberry Pis, and a more substantial $30$ mJ to $90$ mJ on constrained ESP32 modules. Such a predictable scaling factor is actually favorable for tiered healthcare architectures. It suggests that while high-capacity gateways and hospital-grade clients can comfortably absorb the PQC transition, smaller IoMT endpoints should remain focused on data transmission while relying on gateway mediation. By offloading heavy control-plane participation to these more capable devices, the network can maintain post-quantum resilience without compromising the battery life of critical, power-sensitive medical sensors.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.98\linewidth]{assets/rq1_energy_pqc_vs_classical.png}
+\caption{Energy comparison: PQC vs.\ classical. PQC increases energy, negligible for servers/gateways but material for battery-constrained endpoints.}
+\label{fig:rq1_energy_pqc_vs_classical}
+\end{figure}
+
+% =========================
+\subsection{Performance analysis with recent PQC-secured FL systems}
+\label{subsec:numeric_related_comparison}
+
+To position \textsc{QMetaSafe} against closely related post-quantum-secured FL systems, we extract and compare \emph{reported quantitative overhead metrics} from recent work: PQSF (Scientific Reports, 2024)~\cite{Zhu2024PQSF}, an efficient PQ cross-silo FL construction based on key homomorphic pseudo-random
+function (KHPRF)~\cite{Qin2025KHPRF}, and two recent PQC+blockchain FL protocols ~\cite{Commey2025PQSBFL,Gharavi2025PQBFL}. Because these studies use different datasets, hardware, and threat models, Table~\ref{tab:numeric_related_work} reports values \emph{as stated in the original papers} and focuses on directly measurable overhead quantities (bytes, milliseconds, secrecy models, PQC primitives).
+
+\begin{table*}[!htpb]
+\centering
+{
+\caption{Performance comparison of PQC-related overheads in recent PQC-secured FL systems. Values are reported as stated in the original papers; experimental baselines (hardware/datasets/network) differ across studies.}
+\label{tab:numeric_related_work}
+%\footnotesize
+%\setlength{\tabcolsep}{4.5pt}
+\scalebox{.85}{
+\begin{tabular}{|>{\centering\arraybackslash}p{2cm}|>{\centering\arraybackslash}p{2.2cm}|>{\centering\arraybackslash}p{2.25cm}|>{\centering\arraybackslash}p{2cm}|>{\centering\arraybackslash}p{1.35cm}|>{\centering\arraybackslash}p{2cm}|>{\centering\arraybackslash}p{2.55cm}|} 
+\hline
+\textbf{Work} & \textbf{Key Gen/ Encapsulation (ms)} & \textbf{Key Decapsulation (ms)} & \textbf{Communica tion Overhead (Byte)} & \textbf{Secure Aggregation} & \textbf{Forward Secrecy} & \textbf{PQC primitives} \\
+\hline
+
+Zhu \emph{et al.} (PQSF)~[36] & 0.326 & 0.375 & 3872 B & Yes & Partial &
+NewHope and Improved-Pilaram protocol \\
+
+\hline
+
+Qin \emph{et al.}~[37] & - & - & - & Yes & Not supported &
+KHPRF-based PQ secure aggregation  \\
+
+\hline
+
+Commey \emph{et al.} (PQS-BFL)~[38] & 0.630 & 0.530 & 3309 B & Yes & Not Supported & 
+ML-DSA-65 (Dilithium) \\
+
+\hline
+
+Gharavi \emph{et al.} (PQBFL)~[39] & - & - & - & Not Supported & Not Supported & 
+Hybrid PQC \\
+
+\hline
+\textbf{This work (QMetaSafe)} & 0.121 & 0.450 & 3136 B & Yes & Fully Supported & 
+ML-KEM and ML-DSA  \\
+
+\hline
+
+\hline
+\end{tabular}}
+}
+\end{table*}
+
+
+Table~VI shows that reported PQC \emph{control-plane} overheads are consistently in the few-kilobyte range and sub-millisecond computation. PQSF reports 3872~B with 0.326~ms (gen/encap) and 0.375~ms (decap)~[35], while QMetaSafe reports 3136~B with 0.121~ms (gen/encap) and 0.450~ms (decap). In blockchain-integrated PQS-BFL, authentication artifacts are similarly sized (3309~B) with sub-ms signing/verification (0.630/0.530~ms)~[37]. However, some recent systems do not report primitive-level timings/bytes in a directly comparable way (KHPRF-based cross-silo FL and PQBFL), and they also do not support forward secrecy. In contrast, QMetaSafe explicitly provides full forward secrecy via per-round ratcheting. The quantitative picture suggests that primitive runtime is unlikely to be a bottleneck; instead, protocol structure (secure aggregation design and re-key strategy) and deployment conditions dominate end-to-end performance and long-term confidentiality.
+
+
+
+
+
+% =========================================================
+\subsection{Deployment strategies}
+\label{subsec:deploy_guidance}
+
+The results show that PQC is practically deployable in healthcare federated learning, with bounded overhead across all evaluated regimes. For moderate cohorts ($N=50$), PQC handshake traffic remains in the $\mathcal{O}(10^2)$~KB range (e.g., 77~KB for Kyber512), and even at $N=200$ the per-round bandwidth increase is limited to 0.3–0.7~MB. Model convergence remains indistinguishable from classical baselines, indicating that PQC impacts communication pacing rather than gradient quality. Consequently, optimization should target handshake frequency, with key ratcheting and session reuse providing substantial reductions in energy and latency while preserving forward secrecy.
+
+Deployment feasibility is powerfully shaped by device heterogeneity. Smartphones and Raspberry Pi–class clients absorb PQC costs with negligible energy impact, whereas ESP32-class devices incur significantly higher costs, motivating tiered participation rather than uniform enforcement. In non-terrestrial network (NTN) settings, GEO/MEO latency dominates system behavior, rendering cryptographic differences secondary and shifting design priorities toward minimizing synchronization and batching control-plane messages. These observations define three viable deployment regimes. Cross-silo hospital deployments can support full PQC, signatures, and secure aggregation with minimal impact. Gateway-mediated IoMT settings benefit from offloading PQC operations to local gateways, enabling low-power wearables to participate efficiently. Direct IoMT participation remains feasible by limiting cohort sizes, amortizing handshakes through long-lived ratcheted sessions, and applying padding selectively based on privacy risk.
+
+\subsection{Research gaps and degree of accomplishment}
+
+The research gap of this study is addressed by explicitly mapping each identified gap to measured evidence and the achieved outcome:
+
+\begin{itemize}
+\item \textbf{Gap~1 (Long-term Confidentiality Under HNDL Threats):} 
+Prior work treated FL as a stateless exchange without forward secrecy. QMetaSafe addresses this by introducing per-round key ratcheting (Algorithm~1, Phase~II) with secure deletion. Experimental validation (Fig.~5) confirms that per-round ratcheting adds negligible latency ($<$1~ms per round).
+
+\item \textbf{Gap~2: Absence of Integrated Control-Plane Quantum Resilience}
+QMetaSafe integrates hybrid ECDH + ML-KEM (Eq.~(3)) at the control plane. Benchmarks (Table~V) show ML-KEM operations remain sub-millisecond (0.12--0.45~ms). Per-round bandwidth overhead is 1.5\%--3.7\% at large cohorts (Fig.~3).
+
+\item \textbf{Gap~3: Metadata Leakage in Encrypted FL Traffic}
+QMetaSafe evaluates padding defenses, showing that padding can reduce traffic-analysis inference accuracy by 20\%--40\% at the cost of 10\%--20\% bandwidth inflation.
+
+\item \textbf{Gap~4: Energy Feasibility on Constrained Devices}
+QMetaSafe profiles energy across smartphone, Raspberry Pi, and ESP32 platforms, showing a consistent 3$\times$ inflation (Fig.~7). The solution is tiered participation: IoMT endpoints delegate cryptographic handshakes to gateways.
+
+\item \textbf{Gap~5: Scaling and NTN-Specific Overhead Analysis}
+QMetaSafe decomposes round time and shows that under NTN conditions, latency dominates rather than cryptographic operations, confirming that ratcheting-based amortization scales well to NTN.
+\end{itemize}
+
+Overall, the degree of accomplishment is substantial for passive-adversary confidentiality and metadata resistance, while open limitations remain in active-attack robustness (e.g., poisoning/backdoor resilience) and fully asynchronous deployment under intermittent NTN links.
+
+\vspace{-11pt}
+\subsection{Regulatory alignment remarks (HIPAA/GDPR)}
+QMetaSafe is designed to support, not replace, organizational compliance programs under HIPAA and GDPR. From a technical-control perspective, the design aligns with key principles: data minimization (raw records remain local), encryption in transit, key lifecycle control (ratcheting + secure deletion), and auditable security events at the orchestration layer. In practical deployments, legal compliance still requires governance controls outside the protocol itself, including data processing agreements, role-based access policy, retention schedules, breach notification workflows, and jurisdiction-specific consent handling. We therefore position QMetaSafe as a compliance-enabling security substrate rather than a standalone legal certification artifact.
+
+
+\section{Conclusion and Future Work}
+\label{sec:conclusion}
+
+This work presents a measurement-driven, system-level analysis of post-quantum cryptography as a deployable security foundation for healthcare federated learning rather than a drop-in replacement for classical primitives. By integrating ML-KEM for quantum-resistant key establishment, ML-DSA for authentication, per-round ratcheting to enforce forward secrecy under harvest-now–decrypt-later (HNDL) threats, and padding-based defenses against traffic analysis, the study demonstrates how post-quantum security properties materialize in realistic federated learning deployments. The results consistently show that PQC overhead is concentrated in the control plane, key exchange, authentication, and metadata shaping, while the learning pipeline and model convergence behavior remain largely unaffected.
+
+Deployment feasibility is strongly context-dependent. In cross-silo and gateway-mediated healthcare environments, PQC overhead is amortized by large model updates, stable connectivity, and relaxed round deadlines. Conversely, tight round budgets, energy-constrained Internet-of-Medical-Things (IoMT) endpoints, non-terrestrial network (NTN) links with high latency and jitter, and strong metadata adversaries significantly narrow feasibility margins. Under these conditions, naïve substitution of classical cryptography with post-quantum primitives results in measurable degradation in time-to-accuracy, round throughput, and device energy efficiency. These findings motivate a policy-driven deployment approach in which cryptographic mechanisms are dynamically parameterized based on cohort composition, network regime, and privacy risk, using levers such as ratcheted key reuse, client tiering, adaptive participant selection, and selective padding.
+
+The analysis further shows that payload confidentiality alone is insufficient for privacy preservation in federated learning, as unmitigated traffic patterns enable high-fidelity inference of client identity and participation characteristics. Effective quantum-resilient healthcare FL, therefore, requires coordinated design across cryptography, protocol scheduling, and traffic shaping. While the present study focuses on passive adversaries, extending the framework to active attacks such as poisoning and backdoors, formally verifying the hybrid ratcheting and post-quantum secure aggregation protocol, and benchmarking on real healthcare hardware remain essential next steps. Fully asynchronous federated learning over intermittent, high-latency NTN links also represents a critical research direction for remote and underserved healthcare environments, where connectivity constraints fundamentally reshape the cost–security–utility trade-off space.
+
+% \section*{Acknowledgment}
+% This work was partly supported by the Innovative Human Resource Development for Local Intellectualization program through the IITP grant funded by the Korea government (MSIT) (IITP-2025-RS-2020-II201612, 25\%), by the Priority Research Centers Program through the NRF funded by the MEST (2018R1A6A1A03024003, 25\%), and by the MSIT, Korea, under the ITRC support program(IITP-2025-RS-2024-00438430, 25\%, and the Gyeongsangbuk-do RISE (Regional Innovation System \& Education) project (Specialized Industry Scale-up unit)(25\%).
+\balance
+
+
+\bibliographystyle{IEEEtran}
+\bibliography{newref.bib}
+%\section*{Authors}
+
+\begin{IEEEbiography}
+[{\includegraphics[width=1in,height=1.25in, clip,keepaspectratio]{assets/collins1.png}}]{Collins Izuchukwu Okafor} received his B.Eng. in Mechatronics Engineering from the Federal University of Technology, Owerri, Nigeria, in 2022. He is currently pursuing an M.Sc. in IT Convergence Engineering at Kumoh National Institute of Technology, Gumi, South Korea, as a research student in the Networked Systems Laboratory. His work focuses on post‑quantum cryptographic solutions and blockchain‑enhanced trust and privacy for IoT and V2X communications, including continuous‑variable quantum key distribution, reinforcement learning–based traffic obfuscation, and federated learning for robotic networks. He serves as a Bitcoin/Lightning Fellow at Btrust Builders and has held software engineering roles at Jaffa Technologies, ChitHub Company Limited, and Deep Technologies Limited.
+\end{IEEEbiography}
+
+\begin{IEEEbiography}[{\includegraphics[width=1in,height=1.2in,clip,keepaspectratio]{assets/Arnab.jpg}}]{Dr. Arnab Kumar Biswas} is a Lecturer in data security at the Centre for Secure Information Technologies (CSIT), Queen’s University Belfast, Northern Ireland. He holds a PhD from Indian Institute of Science, investigating the security solutions in a Multiprocessor System-on-Chip from different level of abstractions. He has collaborated on several national and international research projects as a research fellow at NTU Singapore, UBS France, and NUS Singapore. His current research interests are in Network Security including Internet-of-Things and edge network, embedded system security from Hardware-software co-design, and efficient implementation of post-quantum privacy preserving machine learning in various environments.
+ \end{IEEEbiography}
+
+\begin{IEEEbiography}
+[{\includegraphics[width=1in,height=1.2in,clip,keepaspectratio]{assets/Love_New_Pix.png}}]{Love Allen Chijioke Ahakonye} 
+received Ph.D. in IT-Convergence Engineering from the Networked System Laboratory, IT-Convergence Engineering, Kumoh National Institute of Technology, Gumi, South Korea in 2024. She holds an MSc in Information Technology from the Federal University of Technology, Nigeria, in 2016. In 2001, she got a B.Sc in  Mathematics/Computer Science from the University of Port Harcourt, Nigeria. She has over a decade of experience in the Nigerian oil and gas sector as a Network and System Administrator from 2002 to 2016. In 2017, she briefly worked as a Logistics Superintendent with the Nigerian Petroleum Development Company until 2019. She is also a postdoctoral researcher at the ICT Convergence Research Center (ICT-CRC), Kumoh National Institute of Technology, Gumi, South Korea. She is a member of the IEEE and the Computer Professionals Registration Council of Nigeria (CPN). Her research interest is artificial intelligence (AI) application to the Internet of Things (IoT) and industrial IoT, Supervisory Control and Data Acquisition (SCADA), and industrial control system (ICS) for intrusion/anomaly detection, cyber-security, fault detection, XAI and manufacturing execution systems. 
+\end{IEEEbiography}
+
+\begin{IEEEbiography}
+[{\includegraphics[width=1in,height=1.25in, clip,keepaspectratio]{assets/Dong.png.jpg}}]{Dong-Seong Kim (SM'14)} received his Ph.D. degree in Electrical and Computer Engineering from Seoul National University, Seoul, Korea, in 2003. From 1994 to 2003, he worked as a full-time researcher at the ERC-ACI at Seoul National University. From March 2003 to February 2005, he served as a postdoctoral researcher at the Wireless Network Laboratory in the School of Electrical and Computer Engineering at Cornell University, NY. Between 2007 and 2009, he was a visiting professor in the Department of Computer Science at the University of California, Davis, CA. He served as Dean of IACF from 2019 to 2022. He is currently a Professor in the Department of IT Convergence Engineering at the School of Electronic Engineering, Kumoh National Institute of Technology, Gumi, South Korea. He is also the director of the KIT Convergence Research Institute and the ICT Convergence Research Center (ITRC 
+and NRF advanced research center program), supported by the Korean government at Kumoh National Institute of Technology, and the director of NSLab Co., Ltd. He is a senior member of IEEE and ACM. His primary research interests include real-time IoT and smart platforms, industrial wireless control networks, networked embedded systems, Fieldbus, metaverse, and blockchain. 
+\end{IEEEbiography}
+\vspace{-5\baselineskip}
+\begin{IEEEbiography}
+[{\includegraphics[width=1in,height=1.25in, clip,keepaspectratio]{assets/lee.png}}]{Jae-Min Lee} received his Ph.D. degree in electrical and computer engineering from Seoul National University, Seoul, Korea, in 2005. From 2005 to 2014, he was a senior engineer at Samsung Electronics in Suwon, Korea. From 2015 to 2016, he was a Principal Engineer at Samsung Electronics, Suwon, Korea. Since 2017, he has been an Associate Professor in the School of Electronic Engineering and the Department of IT Convergence Engineering at Kumoh National Institute of Technology, Gyeongbuk, Korea. Since 2024, he has been the Director of the Smart Defense Logistics Innovation Convergence Research Center (ITRC Program). He is a member of IEEE. He is the Executive Director of the Korean Institute of Communications and Information Sciences (KICS). His current main research interests are smart IoT convergence application, industrial wireless control network, UAV, Metaverse and Blockchain.
+\end{IEEEbiography}
+\end{document}

@@ -1,0 +1,189 @@
+%%%%%%%% Associate Editor
+% AE.1 [clarification / clarify/rewrite]
+\editorpoint{The manuscript addresses an important and timely topic and has potential value for quantum-resilient federated learning. However, substantial revisions are needed to clarify the novelty and protocol architecture and to strengthen the security and experimental validation.}
+\reply %%REPLY-AE.1
+
+\action %%ACTION-AE.1
+
+% AE.2 [related_work / clarify/rewrite]
+\editorpoint{In particular, the authors should clearly position QMetaSafe against existing PQC/PQ-TLS solutions,}
+\reply %%REPLY-AE.2
+
+\action %%ACTION-AE.2
+
+% AE.3 [clarification / clarify/rewrite]
+\editorpoint{justify the proposed forward-secrecy mechanism,}
+\reply %%REPLY-AE.3
+
+\action %%ACTION-AE.3
+
+% AE.4 [error / fix (error)]
+\editorpoint{address client dropout and scalability in pairwise secure aggregation,}
+\reply %%REPLY-AE.4
+
+\action %%ACTION-AE.4
+
+% AE.5 [new_experiment / new experiment]
+\editorpoint{and provide more rigorous and reproducible evaluations of metadata protection,}
+\reply %%REPLY-AE.5
+
+\action %%ACTION-AE.5
+
+% AE.6 [new_experiment / new experiment]
+\editorpoint{heterogeneous devices,}
+\reply %%REPLY-AE.6
+
+\action %%ACTION-AE.6
+
+% AE.7 [new_experiment / new experiment]
+\editorpoint{and realistic healthcare/NTN deployment scenarios.}
+\reply %%REPLY-AE.7
+
+\action %%ACTION-AE.7
+
+% AE.8 [length / fix (error)]
+\editorpoint{In addition, please reduce the manuscript and supplemental materials to a maximum of 14 pages in the revised version.}
+\reply %%REPLY-AE.8
+
+\action %%ACTION-AE.8
+
+% AE.9 [presentation / clarify/rewrite]
+\editorpoint{For submitting your revised manuscript, please ensure all changes are clearly highlighted in the manuscript and explained in detail in the rebuttal to facilitate the review process.}
+\reply %%REPLY-AE.9
+
+\action %%ACTION-AE.9
+
+
+%%%%%%%% Reviewer 1
+\reviewersection
+\justifying{%%THANKS-R1}
+
+% R1 summary = R1.0 [clarify/rewrite]
+\point{The manuscript addresses a timely and important problem and presents a potentially useful framework for quantum-resilient federated learning in healthcare; however, several important architectural, methodological, scalability, and novelty-related issues require clarification before the contribution can be properly assessed.}
+\reply %%REPLY-R1 summary
+
+\action %%ACTION-R1 summary
+
+% R1.1 = R1.1 [moderate claim]
+\point{1) What are the genuinely novel contributions? The framework combines several established components (ML-KEM, ML-DSA, hybrid key exchange, ratcheting, secure aggregation, and traffic padding). Please clearly distinguish adopted techniques from genuinely novel contributions.}
+\reply %%REPLY-R1.1
+
+\action %%ACTION-R1.1
+
+% R1.2 = R1.2a, R1.2b [clarify/rewrite; clarify/rewrite]
+\point{2) Which protocol layer does QMetaSafe modify? It is unclear whether the proposed mechanisms operate within TLS, above TLS, or as an independent protocol. Please provide a protocol stack diagram and clearly indicate where each QMetaSafe component is implemented. This distinction is important for assessing both novelty and deployability.}
+\reply %%REPLY-R1.2
+
+\action %%ACTION-R1.2
+
+% R1.3 = R1.3 [clarify/rewrite]
+\point{3) How does QMetaSafe differ from existing PQ-TLS solutions? Hybrid ECDH+ML-KEM and ML-DSA are already available through emerging PQ-TLS implementations. Please clarify the additional security and functionality provided by QMetaSafe beyond PQ-TLS.}
+\reply %%REPLY-R1.3
+
+\action %%ACTION-R1.3
+
+% R1.4 = R1.4a, R1.4b [clarify/rewrite; clarify/rewrite]
+\point{4) Related work and novelty positioning require strengthening. Similar prior work includes IEEE Access, vol. 14, pp. 56099–56111, 2026, doi: 10.1109/ACCESS.2026.3682760. This work should be cited and discussed, and the authors should clearly explain how QMetaSafe differs from it. A comparison table with closely related post-quantum federated learning frameworks would be helpful.}
+\reply %%REPLY-R1.4
+
+\action %%ACTION-R1.4
+
+% R1.5 = R1.5 [clarify/rewrite]
+\point{5) What threat model is addressed beyond standard PQ-TLS deployments? Harvest-Now-Decrypt-Later protection is already a primary motivation for PQC adoption. Please clarify which additional threats are uniquely addressed by QMetaSafe and which security properties are not already provided by existing PQ-TLS deployments.}
+\reply %%REPLY-R1.5
+
+\action %%ACTION-R1.5
+
+% R1.6 = R1.6 [clarify/rewrite]
+\point{6) Why is the proposed ratcheting mechanism necessary? If TLS or PQ-TLS already supports key updates and forward secrecy, please explain the specific threat addressed by the proposed application-layer ratchet.}
+\reply %%REPLY-R1.6
+
+\action %%ACTION-R1.6
+
+% R1.7 = R1.7a, R1.7b, R1.7c, R1.7d [fix (error); fix (error); new experiment; new experiment]
+\point{7) How does the proposed secure aggregation mechanism scale and handle client dropout? The proposed pairwise masking approach appears vulnerable to client departures and may require O(N\^{}2) coordination overhead. Please explain the dropout recovery mechanism, communication complexity, and scalability characteristics. In addition, please provide estimates or results for larger client populations to support the claimed deployability of the framework.}
+\reply %%REPLY-R1.7
+
+\action %%ACTION-R1.7
+
+% R1.8 = R1.8a, R1.8b [new experiment; out of scope -> limitation]
+\point{8) How realistic is the metadata-leakage evaluation? The analysis focuses primarily on packet size and timing. Please discuss how the proposed defenses perform against broader metadata leakage channels encountered in real deployments. Please discuss the limitations of the evaluated threat model and the extent to which the reported results generalize to real-world deployments.}
+\reply %%REPLY-R1.8
+
+\action %%ACTION-R1.8
+
+% R1.9 = R1.9 [fix (error)]
+\point{9) Can the reported cryptographic measurements be reproduced? Please provide additional implementation details, including software libraries, hardware configuration, benchmarking methodology, and statistical variability.}
+\reply %%REPLY-R1.9
+
+\action %%ACTION-R1.9
+
+% R1.10 = R1.10 [moderate claim]
+\point{10) Are the healthcare conclusions sufficiently supported by the selected datasets? KU-HAR, PAMAP2, and synthetic ECG are useful benchmarks but do not fully represent large-scale clinical federated learning workloads. Please discuss the limitations of generalizing the results.}
+\reply %%REPLY-R1.10
+
+\action %%ACTION-R1.10
+
+
+%%%%%%%% Reviewer 2
+\reviewersection
+\justifying{%%THANKS-R2}
+
+% R2.1 = R2.1a, R2.1b, R2.1c [clarify/rewrite; new experiment; new experiment]
+\point{This manuscript presents a relevant and timely contribution to quantum-resilient federated learning for healthcare; however, the authors are encouraged to improve the clarity of the methodological description, strengthen the rigor of the security analysis, and provide more comprehensive experimental validation to better support the effectiveness and practical applicability of the proposed approach.}
+\reply %%REPLY-R2.1
+
+\action %%ACTION-R2.1
+
+
+%%%%%%%% Reviewer 3
+\reviewersection
+\justifying{%%THANKS-R3}
+
+% R3 summary = R3.0 [fix (error)]
+\point{However, there are substantial concerns regarding novelty, experimental substantiation, internal consistency, and the extent to which several claimed contributions are actually demonstrated. Much of the quantitative evaluation reproduces already-established characteristics of standardized post-quantum cryptography, while the components that could potentially differentiate the work—forward-secret federated-learning key management, metadata protection, secure aggregation under heterogeneous/asynchronous participation, and non-terrestrial network operation—receive considerably weaker validation. The study is ambitious in scope but currently appears closer to an integration of several existing mechanisms than a sufficiently differentiated journal-level contribution.}
+\reply %%REPLY-R3 summary
+
+\action %%ACTION-R3 summary
+
+% R3.1 = R3.1 [moderate claim]
+\point{First, the novelty of the core PQC evaluation is limited. The main findings—larger ML-KEM key/ciphertext sizes, sub-millisecond cryptographic processing, higher energy cost on constrained devices, and increasing dominance of communication latency—are already well established. Recent works such as https://arxiv.org/pdf/2605.06881 evaluate similar aspects including ML-KEM/ML-DSA, hybrid cryptography, heterogeneous platforms, energy, communication overhead, and impaired network conditions. Demonstrating comparable trends in a federated-learning setting does not by itself establish a sufficiently strong journal-level contribution.}
+\reply %%REPLY-R3.1
+
+\action %%ACTION-R3.1
+
+% R3.2 = R3.2a, R3.2b [new experiment; fix (error)]
+\point{Second, the potentially distinctive security contributions are not validated rigorously enough. The combination of hybrid ECDH/ML-KEM, HKDF-based ratcheting, secure deletion, and periodic reseeding is reasonable, but these are established cryptographic mechanisms. The claimed forward-secrecy advantage would require a stronger formal security analysis or a convincing new systems result. There is also a more fundamental issue with secure aggregation: asynchronous or quorum-based participation is assumed, while pairwise masks require exact cancellation unless an explicit client-dropout recovery mechanism is provided.}
+\reply %%REPLY-R3.2
+
+\action %%ACTION-R3.2
+
+% R3.3 = R3.3a, R3.3b [fix (error); fix (error)]
+\point{Third, several headline experimental claims are weakly substantiated. Specific wall-clock time-to-accuracy values are reported, although the learning results mainly show accuracy versus training rounds. Since encryption does not alter gradients, similar accuracy per round is expected. Likewise, claims regarding metadata-leakage reduction need considerably more detail on the attacker classifier, traffic features, dataset construction, train/test procedure, baseline accuracy, feature importance, and statistical confidence. These aspects could provide real novelty, but currently receive much less experimental support than the routine PQC benchmarks.}
+\reply %%REPLY-R3.3
+
+\action %%ACTION-R3.3
+
+% R3.4 = R3.4a, R3.4b [fix (error); fix (error)]
+\point{Fourth, the experimental methodology raises reproducibility and validity concerns. ML-KEM timing is described using a system with three RTX 3090 GPUs, although the relevant CPU, cryptographic library, compiler settings, optimization flags, and detailed timing methodology are not sufficiently specified. More importantly, energy results across smartphone, Raspberry Pi, and ESP32-class devices are presented with an almost uniform threefold inflation, while it is unclear which values are physically measured, simulated, or analytically derived. The distinction between measured, simulated, and extrapolated results should be made explicit.}
+\reply %%REPLY-R3.4
+
+\action %%ACTION-R3.4
+
+% R3.5 = R3.5a, R3.5b [new experiment; moderate claim]
+\point{Fifth, the healthcare and NTN dimensions are not sufficiently integral to the technical contribution. The evaluation mainly uses human-activity-recognition datasets together with a synthetic ECG-like workload, so most security conclusions appear generic to federated IoT rather than specifically biomedical. The NTN aspect is even weaker: high latency and reduced bandwidth appear to be imposed as network conditions, after which the expected conclusion is drawn that GEO/MEO delay dominates sub-millisecond cryptographic processing. Without realistic LEO/MEO/GEO parameters, intermittent connectivity, handovers, access architecture, or representative traces, NTN appears appended rather than technically essential and should not be presented as a major contribution.}
+\reply %%REPLY-R3.5
+
+\action %%ACTION-R3.5
+
+% R3.6 = R3.6 [moderate claim]
+\point{Last but not least, the work is too broad relative to the depth of validation and does not clearly establish what is fundamentally new. It combines PQC, federated learning, secure aggregation, forward secrecy, HNDL, metadata protection, traffic padding, heterogeneous IoMT energy, healthcare compliance, and NTN. At the same time, the strongest quantitative results concern well-understood PQC properties, while the more potentially original elements—dropout-resilient secure aggregation, formally justified forward secrecy, metadata protection, and realistic end-to-end deployment—are underdeveloped. The state-of-the-art comparison should therefore focus less on small differences in key-generation or decapsulation timing and more on whether the proposed system delivers a genuinely new security or systems capability.}
+\reply %%REPLY-R3.6
+
+\action %%ACTION-R3.6
+
+% R3 overall = R3.7 [moderate claim]
+\point{Overall, the topic is timely and there is a potentially publishable core around quantum-resistant, forward-secret secure aggregation for healthcare federated learning with metadata-leakage protection. However, the current work does not establish sufficient novelty or experimental rigor for a strong journal contribution. The main concerns are substantial overlap with recent PQC benchmarking literature, incomplete validation of the claimed forward-secrecy and metadata-protection contributions, inconsistency between asynchronous participation and pairwise masking, unclear hardware/energy methodology, and a superficial NTN treatment. Therefore, this reviewer cannot recommend this work for publication.}
+\reply %%REPLY-R3 overall
+
+\action %%ACTION-R3 overall

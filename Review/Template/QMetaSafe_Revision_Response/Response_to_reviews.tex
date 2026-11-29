@@ -1,0 +1,795 @@
+\documentclass{article}
+\usepackage[letterpaper, margin=1in]{geometry}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{xcolor}
+\usepackage{amsmath, amssymb}
+\usepackage{array}
+\usepackage{float}
+\usepackage{graphicx}
+\usepackage{titling}
+\usepackage{hyperref}
+\usepackage{setspace}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{parskip}
+\usepackage{caption}
+\usepackage{booktabs}
+\usepackage{siunitx}
+\usepackage{amssymb}
+\usepackage{textcomp}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\newcommand{\yes}{\checkmark}
+\newcommand{\no}{\texttimes}
+\newcommand{\ns}{n.s.}
+\input{table_macros.tex}
+\newcommand{\tabfrag}[1]{\csname tab:#1\endcsname}
+\newcommand{\revdel}[1]{}
+\usepackage{amsthm}
+\newtheorem{theorem}{Theorem}
+\newtheorem{definition}{Definition}
+\newenvironment{IEEEproof}[1][Proof]{\begin{proof}[#1]}{\end{proof}}
+\captionsetup[table]{skip=10pt}
+\usepackage[article]{ragged2e}
+
+\renewcommand\maketitlehooka{\null\mbox{}\vfill}
+\renewcommand\maketitlehookd{\vfill\null}
+
+% ---------------- counters: reviewer number and comment number ----------------
+\newcounter{reviewer}
+\setcounter{reviewer}{0}
+\newcounter{point}[reviewer]
+\setcounter{point}{0}
+\renewcommand{\thetable}{\Roman{table}}
+
+% "Review k.n" label, reviewer comment in italics (multi-paragraph safe)
+\renewcommand{\thepoint}{Review\,\thereviewer.\arabic{point}}
+\newcommand{\point}[1]{\refstepcounter{point}\bigskip\hrule\medskip\noindent{\bfseries\thepoint\ }{\itshape #1}\par}
+\newcommand{\reply}{\medskip\noindent\textbf{Reply}:\ }
+\newcommand{\action}{\medskip\noindent\textbf{Authors' Action:}\ }
+\newcommand{\reviewersection}{\stepcounter{reviewer}\section*{To Reviewer \#\thereviewer}}
+\newcommand{\editorsection}{\section*{To Associate Editor}}
+\newcommand{\editorpoint}[1]{\bigskip\hrule\medskip\noindent{\bfseries Associate Editor Comment\ }{\itshape #1}\par}
+
+% revision markup (same macros as the manuscript)
+\DeclareRobustCommand{\revised}[1]{\textcolor{blue}{#1}}
+\newcommand{\todo}[1]{\textcolor{red}{#1}}   % missing value: must be zero before submission
+\newcommand{\nolabel}[1]{}                    % swallows \label{} inside copied excerpts
+
+% table struts
+\newcommand\T{\rule{0pt}{2.5ex}}
+\newcommand\B{\rule[-1.3ex]{0pt}{0pt}}
+\hypersetup{colorlinks, linkcolor={blue!80!black}, citecolor={blue!80!black}, urlcolor={blue!80!black}}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\title{Corrections based on the Reviewers' Comments about the Paper: \\
+QMetaSafe: Quantum-Resilient Secure Federated Learning for Healthcare with Forward Secrecy and Metadata Protection\\ (Manuscript ID: JBHI-01942-2026)}
+\author{}
+%\date{16 October 2026}
+\begin{document}
+\maketitle
+\newpage
+\editorsection
+\justifying{The Associate Editor's summary and every reviewer comment are addressed below: each remark is quoted in italics, followed by the reply in regular style and by the location of the corresponding change; the manuscript modifications are highlighted in \textcolor{blue}{blue}. Table~\ref{edited} summarises the major differences between the previous and revised manuscripts.}
+\justifying{Before the point-by-point replies, the changes that the reviews led to are listed. \emph{Corrected errors:} the submitted pairwise masking had no dropout recovery and corrupted the aggregate as soon as one client dropped (now double masking with Shamir recovery, Algorithm~2); its pairwise seeds were static, so a compromised client exposed every past mask (now a per-pair mask-seed ratchet, verified in ProVerif); the communication model omitted the pairwise agreements (now Eqs.~(3)--(4)); the ratchet section claimed and denied ``self-healing'' in consecutive sentences; the comparison table mixed parameter sets and signature with KEM timings; several figure references, the journal header, the year of ``this study'' and a table header were wrong. \emph{Withdrawn claims:} the time-to-accuracy values (320--413\,s), which mixed seed noise with unexplained per-mode constants; the energy values and the ``uniform $3\times$'', which came from a constant-ratio model rather than a measurement; the Kyber timings of the old Table~V, which no liboqs build reproduces; the ``20--40\,\% reduction of attacker accuracy'' by padding, which the traces do not support; the 1.5--3.7\,\% bandwidth overhead. \emph{Added:} a layering section and stack figure; a security theorem and a ProVerif analysis; a dropout-correctness study; communication and computation scaling to $N=1000$; a traffic-analysis study with a specified attacker and five defenses; learning on MIT-BIH with one client per patient; an orbital-mechanics NTN case study; a PQ-TLS measurement; a full methodology table and provenance labels on every result; regenerated figures replacing those whose numbers could not be supported.
+}
+\begin{table}[!thbp]
+\caption{Summary of major differences between the previous manuscript and the revised version.}
+\label{edited}
+\centering
+\scalebox{.8}{
+\begin{tabular}{l|c|c}
+\hline\hline
+Paper Changes & Old Manuscript & Revised Manuscript\T\B\\ \hline\hline
+Number of Pages & 16 & 14 \T\B\\\hline
+Number of Figures & 10 & 12 \T\B\\\hline
+Number of Tables & 6 & 12 \T\B\\\hline
+Number of Equations & 14 & 4 \T\B\\\hline
+Number of Algorithms & 3 & 2 \T\B\\\hline
+Number of References & 39 & 54 \T\B\\\hline
+\hline
+\end{tabular}}
+\end{table}
+%%%%%%%% Associate Editor
+% AE.1 [clarification / clarify/rewrite]
+\editorpoint{The manuscript addresses an important and timely topic and has potential value for quantum-resilient federated learning. However, substantial revisions are needed to clarify the novelty and protocol architecture and to strengthen the security and experimental validation.}
+\reply {The revision re-centers the manuscript on one contribution, forward-secret and dropout-resilient post-quantum secure aggregation layered above PQ-TLS (Section~III-A, Algorithm~2), adds a security analysis with a theorem and a ProVerif model (Section~III-G), and replaces every experiment with a seeded, provenance-labeled one under a stated methodology (Sections~IV-C--V-I). Results of the submitted version that the new measurements do not support are withdrawn; the summary above lists them.}
+
+\action The abstract, contribution list in Section~I, and conclusion have been rewritten to center the manuscript on forward-secret, dropout-resilient post-quantum secure aggregation. Sections~III-A, III-F and~III-G have been added to clarify the protocol architecture, describe the revised aggregation mechanism, and present its security analysis. Section~V has been replaced with an expanded evaluation supported by an explicit methodology and result-provenance labels. A representative excerpt is provided below; the revised abstract appears at the end of the responses to the Associate Editor.
+\begin{quote}
+{\color{blue}The NIST standards ML-KEM and ML-DSA~[11], [12] and their integration into TLS~1.3~[13], [14], [15] answer the \emph{transport} part of this problem: a post-quantum (PQ) TLS session protects the client--server channel against HNDL. Two gaps remain, and they are the subject of this paper.}
+\end{quote}
+
+
+% AE.2 [related_work / clarify/rewrite]
+\editorpoint{In particular, the authors should clearly position QMetaSafe against existing PQC/PQ-TLS solutions,}
+\reply {Section~III-A states that QMetaSafe runs above PQ-TLS~1.3 and lists the four properties that end at the TLS boundary: hiding updates from the aggregator, forward secrecy of the client-to-client mask seeds, exact aggregation under dropout, and application-level traffic shaping. Table~I compares QMetaSafe with PQ-TLS, Bonawitz-style and SecAgg+ aggregation, four PQ-FL systems and the two benchmark studies named by Reviewer~1, property by property. Section~V-H measures a PQ-TLS reconnect with OpenSSL~3.5.9 (1,405\,B client-to-server and 10,113\,B server-to-client for X25519MLKEM768 with an ML-DSA-65 certificate), so the cost that the application ratchet avoids is a measured quantity.}
+
+\action Section~III-A and Fig.~2 have been added to define the application-layer position of QMetaSafe and distinguish its functions from those provided by PQ-TLS. The previous Tables~I and~VI have been consolidated into Table~I, which compares the security and functional properties of closely related systems. Section~V-H and Table~XII have been added to quantify PQ-TLS reconnection costs and support the comparison with measured results. The architectural clarification is reproduced below.
+\begin{quote}
+{\color{blue}QMetaSafe is an application-layer protocol. Every client--server message travels inside a TLS~1.3 session with a hybrid key share and an ML-DSA certificate (PQ-TLS); the server therefore sees every message it relays. Fig.~2 shows the stack. PQ-TLS provides channel confidentiality, server authentication and forward secrecy \emph{of the channel}. QMetaSafe adds the four properties that end at the TLS boundary: (i) individual updates are hidden from the server by pairwise masking whose seeds are agreed end-to-end between clients; (ii) those mask seeds are ratcheted every round and erased, so a later client compromise does not expose earlier rounds; (iii) the aggregate is recovered exactly when clients drop out; (iv) traffic shaping is applied to the application messages that TLS pads neither in size nor in time. A per-round channel ratchet (Section~III-E) additionally lets intermittently connected clients resume without a new handshake; TLS resumption and \texttt{KeyUpdate} offer the same for the channel, and Section~V-H quantifies both.}
+\end{quote}
+
+
+% AE.3 [clarification / clarify/rewrite]
+\editorpoint{justify the proposed forward-secrecy mechanism,}
+\reply {The justification is twofold. Mechanistically, TLS resumption and \texttt{KeyUpdate} re-key the client--server channel only; the pairwise mask seeds of secure aggregation are shared between clients and are invisible to TLS, so only an application-layer ratchet can give them forward secrecy (Section~III-A). Formally, Theorem~1 and the ProVerif model of Table~II establish that with the ratchet every round key and mask seed established before a compromise stays secret under a quantum HNDL adversary and under a KEM break, whereas the static pairwise seeds of the submitted design expose every past mask. The manuscript also states what the ratchet does not give: post-compromise security before the next signed refresh.}
+
+\action Section~III-E has been revised to distinguish forward secrecy from post-compromise security and to remove the contradictory self-healing claim. Sections~III-F and~III-G now describe the mask-seed protection mechanism and its security analysis, including Theorem~1 and the ProVerif results in Table~II. Table~IV reports the measured ratchet-step cost of 10\,\si{\micro\second}. The excerpts below specify the compromise and refresh conditions under which the stated security properties apply.
+\begin{quote}
+{\color{blue}Theorem~1 says nothing about keys between the compromise and the refresh: they are derivable from the stolen state, which is why QMetaSafe does not claim post-compromise security there. To check the key schedule mechanically, it was modelled in ProVerif~[42] (Table~II): three rounds, a state compromise after round~1, a signed hybrid refresh, and four adversaries (quantum HNDL with all ECDH exponents public, a KEM break with all KEM secret keys public, both, neither). For the revised design the pre-compromise round keys and mask seeds are secret under HNDL and under a KEM break, the first post-compromise key is derivable, and the refreshed key is secret; only when both components are broken does secrecy fail. For the submitted design the static pairwise seed makes every past and future mask derivable as soon as the state is compromised. The models are released with the code.}
+\end{quote}
+\begin{table}[H]
+\centering
+\setcounter{table}{1}
+\color{blue}
+\caption{\color{blue}ProVerif 2.05 secrecy results (\yes{} = not derivable). A = revised design, B = submitted design; $SK_t$ round keys, $M_t$ mask seeds; compromise after round 1, refresh before round 3.}
+
+\footnotesize
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}llccccccc@{}}
+\toprule
+\textbf{Model} & \textbf{Adversary} & $SK_0$ & $SK_1$ & $SK_2$ & $SK_3$ & $M_0$ & $M_1$ & $M_2$ \\
+\midrule
+\tabfrag{tab_X4_proverif}
+\bottomrule
+\end{tabular}}
+\end{table}
+\begin{quote}
+{\color{blue}\revised{$C \rightarrow S$: $(pk^{r}_{\mathrm{ec}}, pk^{r}_{\mathrm{pq}})$ signed with the client's ML-DSA key; $S \rightarrow C$: ciphertexts signed with the server's key;}}
+\end{quote}
+
+
+% AE.4 [error / fix (error)]
+\editorpoint{address client dropout and scalability in pairwise secure aggregation,}
+\reply {The submitted Algorithm~2 cancelled its masks only when every cohort member reported, while Section~III-A assumed quorum aggregation; the re-implementation confirms that any dropout corrupts the aggregate (relative error of order $10^{4}$ at 10\,\% dropout, Table~VI). Algorithm~2 adds double masking with Shamir shares and a reveal step for dropped peers and recovers the exact sum in 17/18 of the tested configurations ($N\in\{10,50,100\}$, dropout up to 30\,\%, error $\approx 10^{-6}$ from the fixed-point encoding). Scalability is handled by the $k$-regular neighbour graph: with the corrected accounting of Section~IV-A, the per-client setup is 5.5\,MB per epoch on the complete graph at $N=1000$ but 230\,KB with $k=40$, and the per-round cost is about 101\,KB per client (Section~V-B).}
+
+\action Algorithm~2 has been revised to incorporate double masking, Shamir secret sharing, and recovery of the aggregate following client dropout. The previous Eqs.~(10)--(11) have been replaced by Eqs.~(3)--(4) in Section~IV-A to account for pairwise key agreements and distinguish setup costs from recurring communication costs. Sections~V-B and~V-C, Fig.~7, and Tables~V and~VI now report scalability and dropout-recovery results. The corrected cost model and recovery evaluation are reproduced below.
+\begin{quote}
+{\color{blue}Let $S_m$ be the encoded update size, $S_{pk}, S_{ct}, S_\sigma$ the hybrid public-key, ciphertext and signature sizes, $k$ the neighbourhood degree and $S_{sh}$ the size of one encrypted Shamir share. The submitted model, $S^{(N)}_{\mathrm{HS}}\approx N(S_{pk}+S_{ct})$ per round, counted only client--server handshakes and omitted the pairwise agreements that Algorithm~2 needs. Per client, the corrected costs are a per-epoch setup
+\begin{equation}
+\nolabel{eq:setup}
+S_{\mathrm{setup}} \approx (k+1)(S_{pk}+S_\sigma) + k\,S_{ct},
+\end{equation}
+(its own signed key, $k$ signed neighbour keys, and one ciphertext per edge, sent or received) and a per-round cost
+\begin{equation}
+\nolabel{eq:round}
+S_{\mathrm{round}} \approx S_m + 2k\,S_{sh} + S_\sigma + \lceil N/8\rceil,
+\end{equation}
+(the masked update, the shares sent and received, and the signed survivor bitmap). The server relays $N$ times these amounts. With the ratchet the setup is paid once per $R_{\mathrm{ref}}$ rounds, so the amortized per-round cost is $S_{\mathrm{setup}}/R_{\mathrm{ref}}+S_{\mathrm{round}}$; re-running the key agreement every round, as Bonawitz-style protocols do, costs $S_{\mathrm{setup}}+S_{\mathrm{round}}$. On the complete graph $k=N-1$ and the setup is $O(N)$ per client, $O(N^2)$ for the server; the sparse graph makes both $O(k)$ and $O(Nk)$.}
+\end{quote}
+\begin{quote}
+{\color{blue}\color{blue}Bytes per client versus cohort size [A]: per-epoch setup on the complete and $k$-regular graphs, per-round cost, and the cost of re-running the PQ agreement every round, against the submitted model.}
+\end{quote}
+\begin{quote}
+{\color{blue}Table~VI and Fig.~8 isolate the aggregation layer: $N\in\{10,50,100\}$ clients, $d=23{,}042$, dropout rates from 1 to 30\,\%, five seeds, with clients dropping either before uploading or after uploading but before the reveal phase. The submitted Algorithm~2 has no recovery path: in every draw with at least one missing client (before upload) the uncancelled masks leave a relative $L_2$ error between 2392 and 10583, i.e.\ the aggregate is random, and its success rate is 0\,\%. The revised protocol recovers the exact sum over the survivors in 118 of the 119 draws with a missing client (maximum relative error $6\times10^{-6}$, the fixed-point encoding), including the harder case of clients that vanish between upload and reveal; the single failure is a draw in which a survivor kept fewer than $T_i$ live neighbours. At $N=100$ and 10\,\% dropout the revised protocol costs 27\,ms of masking per client and 1.2\,s of server recovery. Training a model under 10\,\% dropout shows the consequence: with the submitted masking the synthetic-ECG model ends at 48.2\,$\pm$\,4.0\,\% accuracy and never reaches the 90\,\% target, whereas the revised protocol ends at 97.0\,$\pm$\,1.4\,\%, identical to plaintext FedAvg over the survivors (97.0\,$\pm$\,1.4\,\%; maximum per-round difference 0.89\,pp, from the fixed-point encoding).}
+\end{quote}
+
+
+% AE.5 [new_experiment / new experiment]
+\editorpoint{and provide more rigorous and reproducible evaluations of metadata protection,}
+\reply {The metadata evaluation was redone with a specified attacker (random forest, gradient boosting and $k$-NN on size, timing, burst and CUMUL features), three targets (modality, device tier, event-triggered monitoring), five shaping defences, stratified five-fold cross-validation over clients, five seeds and confidence intervals (Section~V-E, Table~IX). The outcome differs from the submitted claim: size padding alone leaves the attacker at 100\,\% balanced accuracy on the modality target because timing and cadence remain informative, and only constant-rate shaping with cover traffic reaches 38\,\% (chance 33\,\%), at 271\,\% bandwidth overhead. The 20--40\,\% figure is withdrawn. The traces are simulated from the implementation; the channels that remain observable by construction are listed in Section~V-I.}
+
+\action Section~V-E and Table~IX have been added to document the traffic-analysis attackers, evaluated features, classification targets, defence configurations, and validation procedure. The previous Gap~3 statement and the unsupported 20--40\,\% inference-reduction claim have been removed. Section~V-I now identifies the metadata channels outside the evaluated threat model and limits the interpretation of the simulated results. The revised evaluation and its bandwidth and latency trade-offs are presented below.
+\begin{quote}
+{\color{blue}Table~IX and Fig.~11 give the attacker's balanced accuracy for three targets and five defences on simulated traces (one trace per client session of 30 rounds, 40 clients per class, five seeds, stratified five-fold cross-validation over clients). Without shaping, every target is inferred perfectly (100\,\% balanced accuracy for modality, device tier and event-triggered monitoring; chance 33, 33 and 50\,\%): the update size identifies the model and hence the modality, the local-compute gap identifies the device tier, and the participation cadence and the alert message identify event-triggered clients. A size-only attacker still reaches 100\,\% on modality and a timing-only attacker 100\,\%, so neither channel can be left open. Padding sizes to the next power of two or to a constant leaves all three attackers at 100\,\% (timing-only attacker on the modality target under constant-size padding: 100\,\%) for +40 to +22\,\% bytes. A constant-rate schedule removes the timing signal (device tier: 33\,\%) but not the size signal (modality: 100\,\%) nor the alert (event: 100\,\%). Only the full defence, constant size, constant rate and cover traffic for non-participants and alerts, brings the three attackers to 38, 34 and 52\,\%, i.e.\ to chance, at +271\,\% bytes and +804\,\% round latency for the modality setting (the schedule must wait for the slowest device tier), and +109\,\% bytes for the event setting. The submitted claim that padding reduces inference accuracy by 20--40\,\% at a 10--20\,\% bandwidth cost is withdrawn. On these traces size padding alone is not a metadata defence for FL, where the schedule leaks as much as the sizes, and the price of an effective defence is a fixed schedule with cover traffic. Because the traces are simulated with little jitter, the undefended attacker is stronger here than it may be on a real capture; the direction of the result does not depend on that.}
+\end{quote}
+\begin{table}[H]
+\centering
+\setcounter{table}{8}
+\color{blue}
+\caption{\color{blue}Traffic-analysis attacker on simulated QMetaSafe traces [S]: best of RF / gradient boosting / $k$-NN, balanced accuracy (\%) $\pm$ std over 5 seeds, chance level, macro-F1, and bandwidth / latency overhead of each defence relative to no shaping.}
+
+\scriptsize\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}llrrrrr@{}}
+\toprule
+target & defence & bal.\ acc. & chance & F1 & bytes \% & latency \% \\
+\midrule
+\tabfrag{tab_X5_metadata}
+\bottomrule
+\end{tabular}
+\end{table}
+\begin{quote}
+{\color{blue}\color{blue}Attacker balanced accuracy per defence and target [S], 5 seeds; horizontal lines = chance.}
+\end{quote}
+
+
+% AE.6 [new_experiment / new experiment]
+\editorpoint{heterogeneous devices,}
+\reply {Every result now carries a provenance label (M measured, S simulated, A analytic, C constant, F formal) in its caption. The energy values of the submission came from a constant-ratio model whose device constants were not stated; they are withdrawn. Section~V-F replaces them with analytic estimates whose inputs are all published and cited: pqm4 cycle counts on Cortex-M4, the STM32F407 datasheet current, the Raspberry Pi~4 timings of Fitzgibbon and Ottaviani and the board's documented power. No device was measured, and the text says so. The ESP32 and smartphone tiers are not estimated because no verified ML-KEM figures exist for them.}
+
+\action Section~V-F and Table~X have been added to replace the previous energy claims with analytic estimates based on published cycle counts, device power specifications, and cited timing measurements. The previous Figs.~9--10 have been replaced, and the revised captions identify the provenance of each result. Table~III documents the experimental methodology. The text explicitly distinguishes these device estimates from physical measurements, as illustrated below.
+\begin{quote}
+{\color{blue}No device was measured; Table~X and Fig.~12 convert published cycle counts and timings into energy with datasheet power, and every entry is an estimate [A]. On a Cortex-M4F at 160\,MHz drawing 36.2\,mA at 1.8\,V (65\,mW; STM32F407 datasheet, run mode, peripherals off~[50]), the pqm4 cycle counts~[51] give 0.26/0.27/0.29\,mJ for ML-KEM-768 key generation, encapsulation and decapsulation and 1.0/2.5/1.0\,mJ for ML-DSA-65 key generation, signing and verification, while one X25519 scalar multiplication~[52] costs 0.18\,mJ. A client-side hybrid-free ML-KEM-768 agreement (key generation plus decapsulation, 0.55\,mJ) therefore costs about 1.5$\times$ an X25519 agreement (two scalar multiplications, 0.36\,mJ), not 3$\times$, and two orders of magnitude less than the 90\,mJ the submitted version attributed to an ESP32. For a cohort of ten the whole PQ epoch setup (one signature, nine verifications, nine pairwise agreements) costs 14\,mJ, i.e.\ 1.4\,mJ per round when amortized over ten rounds; the unsigned X25519 setup costs 3.6\,mJ. On a Raspberry Pi~4, the liboqs timings of Fitzgibbon and Ottaviani~[53] with the board's typical 3.0\,W~[54] give 0.33/0.33/0.24\,mJ for Kyber768. The submitted figures (0.6/1.6/30\,mJ for ECDH and exactly three times that for Kyber512 on three platforms) came from a constant-ratio model with unexplained device constants and are withdrawn; the ESP32 itself is not estimated because no verified ML-KEM cycle count exists for its Xtensa core, and the smartphone tier is dropped for the same reason.}
+\end{quote}
+\begin{quote}
+{\color{blue}\color{blue}Analytic energy per operation on a Cortex-M4F at 160\,MHz [A], from pqm4 cycle counts, the X25519 count of~[52] and the STM32F407 run-mode current (log scale).}
+\end{quote}
+
+
+% AE.7 [new_experiment / new experiment]
+\editorpoint{and realistic healthcare/NTN deployment scenarios.}
+\reply {Healthcare: the learning experiments now include the MIT-BIH Arrhythmia database with one client per patient (43 natural, non-IID clients) next to KU-HAR and PAMAP2 from the UCI repository; the synthetic ECG workload is retained only as the reproduction of the submitted setting (Section~IV-C, Table~VII). NTN: instead of imposing a latency, Section~V-G simulates rounds over LEO constellations propagated with SGP4 from public ephemerides (visibility windows, handovers), MEO and GEO, and compares three re-key policies. On the 550\,km LEO link, rounds complete in 100\,\% of cases with the application ratchet versus 100\,\% when a full PQ handshake is paid on every reconnect, and the GEO round time is 1.8\,s against 0.9\,s on LTE. NTN is presented as a deployment case study, not as a contribution.}
+
+\action Section~IV-C and Table~VII have been updated to include the MIT-BIH Arrhythmia database with one client per patient, alongside the wearable-sensing datasets. The synthetic ECG workload is explicitly identified as a reproduction of the original experimental setting. Section~V-G and Table~XI have been added to evaluate NTN operation using orbital visibility, handovers, and reconnection policies. The contribution list has been revised to position NTN as a supporting deployment case study. Relevant dataset and learning-result excerpts are provided below.
+\begin{quote}
+{\color{blue}Table~XI simulates 50 rounds of the hybrid protocol with 20 ground sites between 30 and 60$^\circ$N and cohorts of ten over LTE, two LEO constellations propagated with SGP4 from CelesTrak ephemerides of 14 October 2026 (25$^\circ$ elevation mask, serving satellite = highest elevation, 1\,s handover outage), MEO and GEO bent-pipe links, with a 120\,s round deadline and the dropout recovery of Section~V-C. The one-way delay is 4\,ms on the 550\,km constellation, 9\,ms at 1200\,km, 70\,ms on MEO and 261\,ms on GEO (3GPP TR~38.821 gives 541\,ms maximum round trip for transparent GEO~[39]). GEO is delay-bound: a round takes 1.8\,s against 0.9\,s on LTE and 1.1\,s on MEO, and the time to target grows from 37 to 77\,s. The 550\,km LEO constellation is visibility-bound: with the 25$^\circ$ mask a site sees a satellite 85\,\% of the time and changes serving satellite 24 times per hour, so clients wait for a pass, rounds take 10.6\,s with 9.7 of 10 cohort members on average, and the time to target is 491\,s, 6$\times$ the GEO value despite a 59$\times$ shorter propagation delay; the 1200\,km constellation covers these latitudes continuously and behaves like a terrestrial link (1.0\,s per round). The re-key policy does not change completion (100\,\% everywhere) or round time by more than 0.1\,s, because a reconnect costs a few milliseconds of handshake and one round trip against outages of seconds; it changes the control-plane traffic: on the 550\,km constellation 34 (re)connections per 50 rounds cost 378\,KB with a full PQ handshake, 49\,KB with TLS resumption and nothing with the application ratchet, whose chains continue across outages. The submitted version imposed a round-trip time, reported a GEO round of 4.4\,ms (a units error) and concluded that latency dominates; the first two are withdrawn, and the conclusion holds for GEO only. NTN is a deployment case, not a contribution.}
+\end{quote}
+\begin{table}[H]
+\centering
+\setcounter{table}{10}
+\color{blue}
+\caption{\color{blue}FL rounds over terrestrial and non-terrestrial links [S], 20 clients, cohort 10, 50 rounds, 120\,s deadline, 5 seeds: one-way delay, visibility, round completion, participation, round time, time-to-target, reconnects and reconnect bytes per policy.}
+
+\scriptsize\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}llrrrrrlrr@{}}
+\toprule
+link & re-key policy & OWD (ms) & visible \% & completed \% & participants & round (s) & TTA (s) & reconnects & reconnect KB \\
+\midrule
+\tabfrag{tab_X8_ntn}
+\bottomrule
+\end{tabular}
+\end{table}
+\begin{quote}
+{\color{blue}\color{blue}Test accuracy per round [S], mean $\pm$ std over 5 seeds, no-crypto arm (every security mode follows the same curve); dashed line = target.}
+\end{quote}
+
+
+% AE.8 [length / fix (error)]
+\editorpoint{In addition, please reduce the manuscript and supplemental materials to a maximum of 14 pages in the revised version.}
+\reply {The revised manuscript is 14 pages including biographies, with no supplemental material. Material that repeated other material was removed or merged (the old Tables~I and~VI, the old Algorithms~2 and~3, the ``functional interpretation'' subsection, the research-gap list, most of the regulatory discussion), and the figures whose numbers could not be supported were replaced by regenerated ones. The reductions are offset by the material the reviewers requested: the security analysis, the dropout, scaling and metadata studies, the real-data experiments and the methodology table. Cutting further to 14 pages would remove validation that Reviewers~1--3 asked for; the page count is therefore reported here for the Editor's judgement.}
+
+\action Redundant material has been removed or consolidated to meet the 14-page manuscript limit, including biographies, without supplemental material. The reductions include overlapping comparison tables, aggregation algorithms, the functional-interpretation subsection, the research-gap list, and much of the regulatory discussion. Table~\ref{edited} summarises the resulting changes in manuscript length and content.
+
+
+% AE.9 [presentation / clarify/rewrite]
+\editorpoint{For submitting your revised manuscript, please ensure all changes are clearly highlighted in the manuscript and explained in detail in the rebuttal to facilitate the review process.}
+\reply {All changes are marked in blue in the revised manuscript; every blue passage is quoted or named in this letter.}
+
+\action Revisions are highlighted in blue throughout the manuscript. The point-by-point response identifies the corresponding sections, figures, tables, equations, and algorithms and reproduces relevant passages to facilitate verification. The revised abstract is reproduced below.
+
+
+
+\noindent The rewritten abstract reads:
+\begin{quote}
+{\color{blue}\color{blue}Federated learning (FL) keeps patient data local but secures its control plane with classical public-key cryptography, which a harvest-now, decrypt-later adversary breaks retrospectively. Post-quantum TLS closes the channel; it does not hide a client's update from the aggregator, does not protect the client-to-client secrets of secure aggregation, and does not shape traffic. QMetaSafe is an application-layer protocol above PQ-TLS~1.3 that adds a forward-secret, dropout-resilient secure aggregation: a hybrid P-384+ML-KEM-768 pairwise bootstrap authenticated with ML-DSA-65, one hash-chain per client pair whose mask seed is ratcheted and erased every round, double masking with threshold recovery, and reveals that expose one round only. A reduction-style theorem and a ProVerif model show that round keys and mask seeds established before a client compromise stay secret under a quantum adversary and under a KEM break, while the static seeds of the submitted design leak every past mask. With a stated methodology (liboqs 0.16.0, pinned core, 5$\times$10,000 calls), ML-KEM-768 operations cost 14--16\,\si{\micro\second}, a ratchet step 10\,\si{\micro\second}; the per-round control plane adds less than 10\,\% to a 92\,KB update, the per-epoch setup is 230\,KB per client at $N=1000$ on a 40-regular graph, and the exact aggregate is recovered under 30\,\% dropout. On KU-HAR, PAMAP2, MIT-BIH with one client per patient and a synthetic ECG set, five seeds with identical seeds across modes show that post-quantum key establishment leaves learning curves unchanged and lengthens time-to-target by at most 4.2\,\% on LTE. A traffic-analysis attacker identifies the sensing modality with 100\,\% balanced accuracy; size padding alone does not help (100\,\%), and only constant-rate shaping with cover traffic reaches 38\,\% (chance 33\,\%) at +271\,\% bandwidth. Energy on a Cortex-M4F is estimated analytically from published cycle counts (ML-KEM-768 agreement 1.5$\times$ X25519), and an orbital-mechanics NTN case study shows that visibility and handovers, not round-trip time, govern LEO deployments. Several claims of the submitted version are withdrawn and the code, models and result files are released.}
+\end{quote}
+\newpage
+
+%%%%%%%% Reviewer 1
+\reviewersection
+\justifying{We thank Reviewer~\#1 for the constructive feedback that helped us improve our work.} %Reviewer~\#1 raised ten questions on layering, novelty, dropout handling and reproducibility; they led to the layering section, the capability table, the corrected secure-aggregation protocol and the methodology table. Each comment is addressed below.
+
+
+% R1 summary = R1.0 [clarify/rewrite]
+\point{The manuscript addresses a timely and important problem and presents a potentially useful framework for quantum-resilient federated learning in healthcare; however, several important architectural, methodological, scalability, and novelty-related issues require clarification before the contribution can be properly assessed.}
+\reply {We thank the reviewer for this comment.}
+%The ten questions are answered individually below; most of them led to new sections or experiments, and two (the dropout handling and the communication model) identified errors that have been corrected.}
+
+\action The manuscript has been revised to clarify the contribution, protocol layering, threat model, and relationship to existing PQ-TLS and secure-aggregation approaches. The dropout-recovery mechanism and communication-cost model have been corrected, and the experimental methodology and validation have been expanded. The specific changes and their manuscript locations are documented in the responses to the ten comments below.
+
+
+% R1.1 = R1.1 [moderate claim]
+\point{1) What are the genuinely novel contributions? The framework combines several established components (ML-KEM, ML-DSA, hybrid key exchange, ratcheting, secure aggregation, and traffic padding). Please clearly distinguish adopted techniques from genuinely novel contributions.}
+\reply {We thank the reviewer for this comment. The contribution list separates adopted components from new ones (Section~I). Adopted: ML-KEM, ML-DSA, the hybrid combiner, the HKDF channel ratchet, Bonawitz-style double masking and SecAgg+ neighbour graphs. New: (i) a secure-aggregation layer whose pairwise mask seeds are ratcheted and erased every round, with dropout recovery that reveals only one-round seeds and an ML-DSA-authenticated hybrid bootstrap; (ii) its security analysis (Theorem~1, ProVerif); (iii) the measured evaluation with a full methodology, including its negative findings. The combination is the contribution: none of the cited PQ-FL or PQ-TLS systems provides forward-secret mask seeds with dropout recovery (Table~I). The PQC micro-benchmarks and the NTN study are supporting evaluation, not contributions.}
+
+\action The contribution list in Section~I and the abstract have been rewritten to distinguish established cryptographic and aggregation techniques from the proposed integration and its validation. The revised description emphasises ratcheted pairwise mask seeds, dropout recovery, and the associated security analysis. Routine PQC benchmarking and the NTN case study are identified as supporting evaluation. The revised contribution statement is reproduced below.
+\begin{quote}
+{\color{blue}This paper presents QMetaSafe, an application-layer protocol that runs \emph{above} PQ-TLS~1.3 and adds exactly what the transport layer cannot provide:
+\begin{enumerate}
+    \item \textbf{Forward-secret, dropout-resilient PQ secure aggregation.} A hybrid P-384\,+\,ML-KEM-768 pairwise bootstrap authenticated with ML-DSA-65 seeds one hash chain per client pair; every round derives its mask seed from the chain and erases the previous state, so a later compromise cannot unmask earlier rounds. Double masking with Shamir shares restores the exact aggregate when clients drop out, and a seed revealed for a dropped peer concerns one round only (``re-key-on-reveal''). A $k$-regular neighbour graph bounds the per-client cost to $O(k)$ at $N=1000$.
+    \item \textbf{Security analysis.} A post-quantum forward-secrecy definition, a reduction-style theorem for the round keys and mask seeds, and a ProVerif model that checks the key schedule under a quantum HNDL adversary, a KEM break and client state compromise, for both the revised design and the submitted one.
+    \item \textbf{A measured, reproducible evaluation.} Every number in this paper carries a provenance label (measured, simulated, analytic or formal), and the full methodology (library versions, build flags, CPU, timer, iterations, seeds) is stated. The evaluation covers primitive and ratchet costs, communication and computation scaling to $N=1000$, dropout recovery, and learning and time-to-accuracy on KU-HAR, PAMAP2, the MIT-BIH Arrhythmia database with one client per patient, and a synthetic ECG workload, with five seeds and identical seeds across security modes.
+    \item \textbf{Metadata-leakage study, energy and NTN case studies.} A traffic-analysis attacker is evaluated against five shaping defences with grouped cross-validation; energy is estimated analytically from published cycle counts and datasheet power; non-terrestrial networks (NTN) are studied as a deployment case with orbital visibility windows from public ephemerides.
+\end{enumerate}
+Several results are negative relative to the original submission and are stated as such: size padding alone does not reduce the attacker's accuracy on the simulated traces, PQ key establishment does not change learning curves at all, and the primitive-level cost of ML-KEM is comparable to or below that of elliptic-curve Diffie--Hellman on every platform for which verified figures exist.}
+\end{quote}
+
+
+% R1.2 = R1.2a, R1.2b [clarify/rewrite; clarify/rewrite]
+\point{2) Which protocol layer does QMetaSafe modify? It is unclear whether the proposed mechanisms operate within TLS, above TLS, or as an independent protocol. Please provide a protocol stack diagram and clearly indicate where each QMetaSafe component is implemented. This distinction is important for assessing both novelty and deployability.}
+\reply {We thank the reviewer for this comment. QMetaSafe is an application-layer protocol above (PQ-)TLS~1.3 and does not modify TLS. Section~III-A states this and Fig.~2 places each component in its layer: hybrid pairwise bootstrap, mask-seed ratchet, double masking with Shamir recovery and shaping at the application layer; channel protection, server authentication and channel forward secrecy in PQ-TLS. The boundary is also where the threat model changes: TLS ends at the server, QMetaSafe hides updates from it.}
+
+\action Section~III-A and the protocol-stack diagram in Fig.~2 have been added to identify the implementation layer of each QMetaSafe component. The revised description distinguishes application-layer aggregation, mask-seed ratcheting, and traffic shaping from the channel protection provided by PQ-TLS. The original Phase~I message-flow diagram has been retained alongside Algorithm~1. The relevant architectural description is reproduced below.
+\begin{quote}
+{\color{blue}\color{blue}Protocol stack. TLS terminates at the server; the properties listed in the top box are the ones it cannot provide.}
+\end{quote}
+
+
+% R1.3 = R1.3 [clarify/rewrite]
+\point{3) How does QMetaSafe differ from existing PQ-TLS solutions? Hybrid ECDH+ML-KEM and ML-DSA are already available through emerging PQ-TLS implementations. Please clarify the additional security and functionality provided by QMetaSafe beyond PQ-TLS.}
+\reply {We appreciate the reviewer for this comment. PQ-TLS gives a quantum-resistant, forward-secret channel between each client and the server, and the server decrypts everything on it. QMetaSafe adds what a channel cannot provide: the server never sees an individual update (masking with seeds agreed between clients), those seeds have their own forward secrecy (ratchet), the aggregate survives dropout, and the application messages are shaped. Table~I lists these properties next to PQ-TLS, and Section~V-H measures the PQ-TLS reconnect cost with OpenSSL~3.5.9 so that the comparison is quantitative rather than argumentative.}
+
+\action Section~III-A has been expanded to explain the additional protection provided by QMetaSafe beyond the client--server channel secured by PQ-TLS. Table~I now compares individual-update confidentiality, mask-seed forward secrecy, dropout recovery, and metadata protection across related approaches. Section~V-H and Table~XII provide measured PQ-TLS reconnection costs to complement the functional comparison. Relevant excerpts and measurements are provided below.
+\begin{quote}
+{\color{blue}Table~XII measures what a PQ-TLS reconnect costs with OpenSSL 3.5.9 on loopback: a full TLS~1.3 handshake with X25519MLKEM768 and an ML-DSA-65 certificate moves 1.4\,KB client-to-server and 10.6\,KB server-to-client (against 0.2 and 0.7\,KB with X25519 and ECDSA P-256), the ML-DSA certificate and CertificateVerify accounting for most of it. On loopback a full handshake takes 2.5\,ms classical and 4.8\,ms hybrid-PQ, and a PSK resumption 2.3 and 5.0\,ms (single client process, 5\,s runs).
+A \texttt{KeyUpdate} costs one HKDF step. These are exactly the costs that Algorithm~2 avoids on every round after the epoch setup: zero bytes and zero round trips for the channel, and, unlike TLS, a ratchet of the client-to-client mask seeds that no transport-layer mechanism can provide. Against the systems of Table~I, QMetaSafe is the only one that combines PQ key establishment with forward-secret mask seeds and dropout recovery; PQS-BFL and PQBFL add PQ authentication and (for PQBFL) channel ratcheting but do not hide updates from the aggregator.}
+\end{quote}
+\begin{table}[H]
+\centering
+\setcounter{table}{11}
+\color{blue}
+\caption{\color{blue}TLS 1.3 handshake bytes and loopback handshake rates with OpenSSL 3.5.9 [M].}
+
+\scriptsize\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+key share + certificate & C$\to$S (B) & S$\to$C (B) & full (ms) & resumed (ms) \\
+\midrule
+\tabfrag{tab_X9_pqtls}
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+% R1.4 = R1.4a, R1.4b [clarify/rewrite; clarify/rewrite]
+\point{4) Related work and novelty positioning require strengthening. Similar prior work includes IEEE Access, vol. 14, pp. 56099–56111, 2026, doi: 10.1109/ACCESS.2026.3682760. This work should be cited and discussed, and the authors should clearly explain how QMetaSafe differs from it. A comparison table with closely related post-quantum federated learning frameworks would be helpful.}
+\reply {We thank the reviewer for this suggestion. Both works are now cited and discussed: Demir \emph{et al.}~[14] (IEEE Access 14, 2026) for micro- and transport-layer benchmarking, and Kudaloor and Aijaz~[15] for the experimental 6G evaluation. They establish that PQ-TLS is deployable, which the revised manuscript takes as given; its contribution starts where the TLS channel ends. Table~I compares QMetaSafe with PQ-TLS, Bonawitz and SecAgg+, Yang \emph{et al.}, PQSF, the KH-PRF scheme of Qin \emph{et al.}, PQS-BFL, PQBFL and the two benchmark studies, using only properties stated by the respective authors (``n.s.'' otherwise). Two entries of the submitted comparison were corrected: PQBFL claims forward secrecy through ratcheting, and the PQS-BFL timings are signing and verification times, not KEM times.}
+
+\action Section~II has been rewritten to incorporate the cited PQC and PQ-TLS benchmarking studies and clarify their relationship to the proposed secure-aggregation layer. The previous Tables~I and~VI have been replaced by Table~I, which compares related systems by their stated security and functional capabilities. The PQBFL forward-secrecy entry and the classification of PQS-BFL signature timings have been corrected. The previous Section~V-B comparison text containing incorrect citation numbers has been removed. The revised discussion and comparison are reproduced below.
+\begin{table}[H]
+\centering
+%\setcounter{table}{0}
+\color{blue}
+\caption{\color{blue}Capability comparison with PQ-TLS, secure-aggregation and PQ-FL systems (properties as stated by the respective authors; \ns{} = not stated).}
+\scalebox{.65}{
+%\scriptsize\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}llccccccl@{}}
+\toprule
+\textbf{Work} & \textbf{PQ primitives} & \textbf{Hides updates} & \textbf{Dropout} & \textbf{Channel} & \textbf{Mask-seed} & \textbf{Metadata} & \textbf{HNDL} & \textbf{Evaluation} \\
+ & & \textbf{from server} & \textbf{recovery} & \textbf{FS} & \textbf{FS} & \textbf{defence} & & \\
+\midrule
+PQ-TLS 1.3~[26], [13], [14] & X25519MLKEM768, ML-DSA & \no & n/a & \yes & n/a & \no & \yes & micro + transport \\
+Bonawitz \emph{et al.}~[16] & none (DH) & \yes & \yes & per round & per round & \no & \no & system \\
+Bell \emph{et al.}~[17] & none (DH) & \yes & \yes & per round & per round & \no & \no & system \\
+Yang \emph{et al.}~[18] & lattice KEM & \yes & \ns & \ns & \ns & \no & \yes & algorithmic \\
+PQSF~[19] & NewHope-based & \yes & \ns & partial & \ns & \no & \yes & prototype \\
+Qin \emph{et al.}~[20] & KH-PRF & \yes & \ns & \ns & \no{} (reusable keys) & \no & \yes & prototype \\
+PQS-BFL~[28] & ML-DSA-65 & \no & \ns & \ns & n/a & \no & \yes & prototype + chain \\
+PQBFL~[30] & PQC + ratchet & \no & \ns & \yes & n/a & \no & \yes & prototype + chain \\
+Benchmarks~[14], [15] & ML-KEM, ML-DSA & n/a & n/a & n/a & n/a & \no & \yes & micro + TLS \\
+\textbf{This work} & P-384+ML-KEM-768, ML-DSA-65 & \yes & \yes & \yes & \yes (ratchet) & evaluated & \yes & micro + system + formal \\
+\bottomrule
+\end{tabular}}
+\end{table}
+\begin{quote}
+{\color{blue}\subsection{Traffic analysis of encrypted FL traffic}
+Packet sizes, timing and burst structure classify encrypted traffic with high accuracy~[33], [22], and wireless side channels fingerprint FL participants~[21]. Padding and rate shaping reduce such leakage at a bandwidth cost~[34], [35], but they have not been evaluated for FL rounds, where the update size is fixed by the model and the cadence by the training schedule.}
+\end{quote}
+\begin{quote}
+{\color{blue}\subsection{Federated learning over non-terrestrial networks}
+FL over satellite links faces long round-trip times, intermittent visibility and handovers~[36], [37], [38]; 3GPP characterizes GEO and LEO reference scenarios by their propagation delay~[39]. Existing PQ-FL studies assume terrestrial conditions.
+
+Table~I positions QMetaSafe against these lines of work by the property each one provides, as stated by the respective authors.}
+\end{quote}
+
+
+% R1.5 = R1.5 [clarify/rewrite]
+\point{5) What threat model is addressed beyond standard PQ-TLS deployments? Harvest-Now-Decrypt-Later protection is already a primary motivation for PQC adoption. Please clarify which additional threats are uniquely addressed by QMetaSafe and which security properties are not already provided by existing PQ-TLS deployments.}
+\reply {We thank the reviewer for this comment. Beyond HNDL protection of the channel, which PQ-TLS provides, the threat model of Section~III-C covers (a) an honest-but-curious server that must not learn individual updates even with up to $T-1$ colluding clients per neighbourhood, (b) client state compromise at a later time, against which earlier rounds' mask seeds must stay secret, (c) dropout, which must neither corrupt nor expose the aggregate, and (d) an on-path observer of application-level traffic metadata. None of these is addressed by a PQ-TLS deployment, and each maps to one mechanism of Algorithm~2 or to the shaping study.}
+
+\action Section~III-C has been rewritten to specify the adversary capabilities, collusion assumptions, client-compromise scenario, dropout conditions, and observable traffic metadata. Section~III-A now distinguishes these application-layer concerns from the channel-security guarantees supplied by PQ-TLS. The revised threat-model description is reproduced below.
+\begin{quote}
+{\color{blue}The threat model is a \emph{global passive quantum adversary} $\mathcal{A}_Q$ that records all traffic, stores it indefinitely, and at a later time $t_Q$ can solve discrete logarithms (Shor), so every classical key agreement in the transcript is broken retrospectively (HNDL). $\mathcal{A}_Q$ may also compromise a client at time $t_{\mathrm{corrupt}}$ and read its volatile state (chain keys, mask seeds), but not a long-term signing key held in a secure element; this is the standard state-compromise assumption of ratcheted protocols~[40]. The server is \emph{honest-but-curious}: it follows the protocol and may collude with up to $T-1$ clients of any client's neighbourhood, where $T$ is the Shamir threshold. Active attacks on the learning process (poisoning, backdoors) are out of scope.
+
+\begin{definition}[PQ forward secrecy]
+A per-round secret $K_t$ (a round key $SK_t$ or a mask seed $k^t_{ij}$) is PQ-FS secure if, for every $\mathcal{A}_Q$ that corrupts a party at $t_{\mathrm{corrupt}}>t$ and later gains quantum capability, $\mathbf{Adv}^{\mathrm{PQ\text{-}FS}}_{\mathcal{A}_Q}(\lambda)=|\Pr[\mathcal{A}_Q(\mathrm{Real})=1]-\Pr[\mathcal{A}_Q(\mathrm{Random})=1]|\le\mathsf{negl}(\lambda)$.
+\end{definition}
+The goals are: (G1) PQ-FS of all round keys and mask seeds established before a compromise; (G2) exact aggregation under dropout, with individual updates hidden from the server as long as fewer than $T$ of a client's neighbours collude with it; (G3) bounded post-compromise recovery through a signed refresh. Post-compromise security \emph{before} the refresh is explicitly not a goal: the ratchet alone does not provide it, and the submitted version was inconsistent on this point.}
+\end{quote}
+
+
+% R1.6 = R1.6 [clarify/rewrite]
+\point{6) Why is the proposed ratcheting mechanism necessary? If TLS or PQ-TLS already supports key updates and forward secrecy, please explain the specific threat addressed by the proposed application-layer ratchet.}
+\reply {We appreciate the reviewer for this feedback. For the client--server channel alone the premise holds: TLS \texttt{KeyUpdate} and resumption give forward secrecy and cheap re-keying, and the manuscript says so (Section~III-A). The ratchet is necessary for the pairwise mask seeds, which TLS never sees: without it a client compromised at round $t$ exposes every past mask (the submitted design; model~B in Table~II), with it the pre-compromise masks stay secret (model~A). The channel ratchet is retained because it costs 10\,\si{\micro\second} per round, lets a client resume after an outage without a handshake (Section~V-G), and shares its refresh with the mask chains. The claim that the ratchet ``self-heals'' was removed.}
+
+\action Sections~III-A and~III-E have been revised to distinguish client--server channel re-keying from the protection of client-to-client mask seeds. The self-healing claim has been removed, and the limits of security between a compromise and the next signed refresh are stated explicitly. Section~III-G and Table~II provide the formal comparison between static and ratcheted mask seeds, while Section~V-G evaluates reconnection behaviour. The relevant clarification is reproduced below.
+\begin{quote}
+{\color{blue}\revised{This ratchet provides forward secrecy for past rounds under secure deletion; it does \emph{not} provide post-compromise security: an adversary holding $CK_t$ derives every later key until the next refresh. Therefore every $R_{\mathrm{ref}}$ rounds (or on suspicion of compromise) the client and server run a fresh, ML-DSA-signed hybrid re-encapsulation and mix the result into the chain (Algorithm~1, Phase~II); Section~III-G shows that the refreshed keys are secret again.}}
+\end{quote}
+
+
+% R1.7 = R1.7a, R1.7b, R1.7c, R1.7d [fix (error); fix (error); new experiment; new experiment]
+\point{7) How does the proposed secure aggregation mechanism scale and handle client dropout? The proposed pairwise masking approach appears vulnerable to client departures and may require O(N\^{}2) coordination overhead. Please explain the dropout recovery mechanism, communication complexity, and scalability characteristics. In addition, please provide estimates or results for larger client populations to support the claimed deployability of the framework.}
+\reply {We thank the reviewer for this comment. (a) The submitted masking had no dropout recovery and its masks did not cancel unless every cohort member reported. Algorithm~2 now uses double masking with Shamir shares and reveals the one-round seeds of dropped peers; Table~VI shows exact recovery up to 30\,\% dropout, while the submitted algorithm fails at any dropout. (b) The submitted cost model counted $N$ client--server handshakes and omitted the $N(N-1)/2$ pairwise agreements; Eqs.~(3)--(4) give the corrected per-epoch and per-round costs. (c)--(d) Section~V-B evaluates $N$ up to 1000: bytes from the real artefact sizes for every $N$, compute measured up to $N=200$ on the complete graph and $N=1000$ on the $k$-regular graph. Per client, the setup is 1.1\,MB at $N=200$ on the complete graph versus 185\,KB with $k=32$; at $N=1000$ it is 5.5\,MB versus 230\,KB, and the per-round cost stays at 101\,KB. The ``1.5--3.7\,\%'' overhead of the submission is withdrawn.}
+
+\action Algorithm~2 has been revised to provide dropout recovery through double masking, Shamir shares, and disclosure of the required one-round seeds. Section~IV-A now accounts for pairwise agreements and separates per-epoch setup from per-round communication costs. Section~V-B, Fig.~7, and Table~V evaluate complete and sparse neighbour graphs for larger client populations, while Section~V-C and Table~VI report aggregation correctness under dropout. The unsupported 1.5--3.7\,\% overhead claim has been withdrawn. Relevant protocol, cost-model, and evaluation excerpts are provided below.
+\begin{table}[H]
+\centering
+\setcounter{table}{4}
+\color{blue}
+\caption{\color{blue}Measured secure-aggregation compute [M] (one process, Python): per-epoch setup, per-client masking and share generation, server unmasking without and with 10\,\% dropout.}
+
+\scriptsize\setlength{\tabcolsep}{2pt}
+\begin{tabular}{@{}rlrrrrrr@{}}
+\toprule
+$N$ & graph & $k$ & setup (s) & mask (ms) & shares (ms) & server (ms) & +10\% drop (ms) \\
+\midrule
+\tabfrag{tab_X3_timing}
+\bottomrule
+\end{tabular}
+\end{table}
+\begin{quote}
+{\color{blue}The submitted protocol expanded a \emph{static} pairwise seed $s_{ij}$ into round masks $\mathsf{PRG}(s_{ij}\|t)$ and summed the masked uploads; its masks cancel only when every cohort member reports, and a client compromised at any time exposes every mask it ever produced. The revised construction (Algorithm~2) keeps the pairwise-masking structure of Bonawitz \emph{et al.}~[16] and the sparse neighbour graphs of Bell \emph{et al.}~[17], and changes two things.
+
+\emph{Ratcheted mask seeds.} Each neighbour pair $(i,j)$ shares one chain state $\mathsf{mc}_{ij}$, seeded once per epoch by a hybrid encapsulation (1) to a signed ephemeral key. Every round derives the mask seed $k^t_{ij}$ and a share-encryption key $e^t_{ij}$ from the chain and then advances it, erasing the old state. A compromise at round $t^\ast$ reveals $\mathsf{mc}^{t^\ast}_{ij}$ and hence masks from $t^\ast$ on, but no earlier one.
+
+\emph{Double masking with threshold recovery.} Each client adds a self-mask $\mathsf{PRG}(b_i)$ and Shamir-shares $b_i$~[41] with its neighbours under $e^t_{ij}$. After the upload deadline the server publishes the signed survivor list $\mathcal{S}_t$; a neighbour $j$ returns \emph{either} its share of $b_i$ (if $i\in\mathcal{S}_t$) \emph{or} the round seed $k^t_{ij}$ (if $i$ dropped), never both, and only if at least $T_i$ of its own neighbours survived. The server removes the self-masks of the survivors and the pairwise masks that survivors added for dropped peers, and recovers the exact sum over $\mathcal{S}_t$. Because $k^t_{ij}$ is a round-$t$ value and both chains have already advanced, a reveal exposes nothing about round $t{+}1$ (``re-key-on-reveal''); a dropped client that returns later re-synchronizes by advancing its chains to the current round, with no new key agreement.
+
+\emph{Encoding and topology.} Updates are pre-scaled by $\rho_i$ and encoded in fixed point with 20 fractional bits in $\mathbb{Z}_{2^{32}}$, so the server's weighted average is exact up to $2^{-20}$ per coordinate. On the complete graph every client has $N{-}1$ neighbours; with a $k$-regular graph ($k=4\lceil\log_2 N\rceil$ in the experiments) the per-client setup and per-round costs are $O(k)$ and the threshold is $T_i=\lfloor k/2\rfloor+1$ per neighbourhood. The circulant graph used here is chosen for cost accounting; the random-regular-graph analysis of~[17] gives the corruption and dropout bounds under which $T_i$ is sufficient.
+
+\emph{Authentication.} All signed objects use the enrolled ML-DSA-65 key of each party; the server also signs each global model it broadcasts (the submitted Algorithm~3 verified a signature on $w_t$ but never defined who signed the pairwise material, which let a malicious server substitute keys in the pairwise agreement).}
+\end{quote}
+\begin{quote}
+{\color{blue}Fig.~7 and Table~V give the corrected accounting of (3)--(4) with the real artefact sizes (hybrid public key 1,281\,B, ciphertext 1,185\,B, signature 3,309\,B). On the complete graph the per-client setup grows from 55\,KB at $N=10$ to 1.1\,MB at $N=200$ and 5.6\,MB at $N=1000$, and the server relays 231\,MB and 5.8\,GB per epoch respectively; the $k$-regular graph keeps the per-client setup at 185\,KB ($N=200$, $k=32$) and 230\,KB ($N=1000$, $k=40$) and the server at 38\,MB and 236\,MB. The per-round cost is 95--101\,KB per client, within 10\,\% of the bare 92\,KB update, so after setup the control plane costs $O(k\cdot 64\,\mathrm{B})$ per round. Re-running the PQ key agreement every round would cost 331\,KB per client per round at $N=1000$, against 124\,KB with the ratchet amortized over $R_{\mathrm{ref}}=10$ rounds. The submitted model, which charged one client--server handshake per round and no pairwise term, reported only a 1.5--3.7\,\% overhead at $N=200$; that figure is withdrawn. Measured compute: masking takes 4\,ms per client at $N=10$ and 50\,ms at $N=200$ on the complete graph, 9--11\,ms on the sparse graph up to $N=1000$; the single-process server unmasking takes 0.02\,s at $N=10$, 3.6\,s at $N=200$ (complete) and 3.9\,s at $N=1000$ (sparse), dominated by the SHAKE-256 expansion of one mask per client, and recovering 10\,\% dropped clients adds 0.8\,s at $N=1000$. These compute costs are in Python and are upper bounds.}
+\end{quote}
+\begin{algorithm}[H]
+\color{blue}
+\caption{\color{blue}Forward-secret, dropout-resilient secure aggregation (client $i$; cohort $\mathcal{C}_t$, neighbours $\mathcal{N}_i\subseteq\mathcal{C}_t$, threshold $T_i=\lfloor|\mathcal{N}_i|/2\rfloor+1$)}
+\nolabel{alg:secagg}
+\color{blue}
+\begin{algorithmic}[1]
+\Statex \textbf{Epoch setup} (every $R_{\mathrm{ref}}$ rounds or on join)
+\State $(pk_i, sk_i) \gets \mathsf{HybKEM.Gen}()$; publish $pk_i$ with $\mathsf{ML\text{-}DSA.Sign}(sk^{\mathrm{sig}}_i, \mathsf{epoch}\,\|\,i\,\|\,pk_i)$ via $\mathcal{S}$
+\ForAll{$j \in \mathcal{N}_i$}
+    \State verify $j$'s signed $pk_j$
+    \If{$i<j$} $(c_{ij}, s_{ij}) \gets \mathsf{HybKEM.Encap}(pk_j)$; send $c_{ij}$ via $\mathcal{S}$
+    \Else{} $s_{ij} \gets \mathsf{HybKEM.Decap}(sk_i, c_{ji})$
+    \EndIf
+    \State $\mathsf{mc}_{ij} \gets \mathsf{HKDF}(s_{ij}, \text{``chain0''}\,\|\,\mathsf{epoch}\,\|\,i\,\|\,j)$
+\EndFor
+\State $\mathsf{SecureErase}(sk_i, \{s_{ij}\})$
+\Statex \textbf{Round $t$}
+\ForAll{$j \in \mathcal{N}_i$}
+    \State $k^t_{ij} \gets \mathsf{HKDF}(\mathsf{mc}_{ij}, \text{``mask''}\,\|\,t)$;\ \ $e^t_{ij} \gets \mathsf{HKDF}(\mathsf{mc}_{ij}, \text{``share''}\,\|\,t)$
+    \State $\mathsf{mc}_{ij} \gets \mathsf{HKDF}(\mathsf{mc}_{ij}, \text{``next''})$ \Comment{ratchet; previous state erased}
+\EndFor
+\State $b_i \xleftarrow{\$} \mathbb{Z}_p$;\ \ $\{\sigma_{ij}\}_{j\in\mathcal{N}_i} \gets \mathsf{Shamir}(b_i, |\mathcal{N}_i|, T_i)$;\ \ send $\mathsf{AEAD}_{e^t_{ij}}(\sigma_{ij})$ to each $j$ via $\mathcal{S}$
+\State $y_i \gets \mathsf{Enc}(\rho_i\Delta w^t_i) + \mathsf{PRG}(b_i) + \sum_{j\in\mathcal{N}_i,\, j>i} \mathsf{PRG}(k^t_{ij})$
+\Statex \hspace{\algorithmicindent} $\quad - \sum_{j\in\mathcal{N}_i,\, j<i} \mathsf{PRG}(k^t_{ij}) \pmod{2^{32}}$;\ \ upload $y_i$
+\State receive signed survivor list $\mathcal{S}_t$; \textbf{abort} unless $|\mathcal{S}_t \cap \mathcal{N}_i| \ge T_i$
+\ForAll{$j \in \mathcal{N}_i$}
+    \If{$j \in \mathcal{S}_t$} send $\mathsf{AEAD}^{-1}_{e^t_{ji}}(\sigma_{ji})$ (share of $b_j$) to $\mathcal{S}$
+    \Else{} send $k^t_{ij}$ to $\mathcal{S}$ \Comment{round-$t$ seed only; never both}
+    \EndIf
+\EndFor
+\State $\mathsf{SecureErase}(b_i, \{k^t_{ij}, e^t_{ij}, \sigma_{ji}\})$
+\Statex \textbf{Server:} $\sum_{i\in\mathcal{S}_t} y_i - \sum_{i\in\mathcal{S}_t}\mathsf{PRG}\big(\mathsf{Shamir}^{-1}(\text{shares of } b_i)\big) \mp \sum_{i\notin\mathcal{S}_t}\ \sum_{j\in\mathcal{S}_t\cap\mathcal{N}_i} \mathsf{PRG}(k^t_{ij})$, then decode
+\end{algorithmic}
+\end{algorithm}
+\begin{quote}
+{\color{blue}\color{blue}Relative $L_2$ error of the aggregate versus dropout rate [S] for the submitted Algorithm~2 and the revised Algorithm~2, $N\in\{10,50,100\}$, 5 seeds.}
+\end{quote}
+
+
+% R1.8 = R1.8a, R1.8b [new experiment; out of scope -> limitation]
+\point{8) How realistic is the metadata-leakage evaluation? The analysis focuses primarily on packet size and timing. Please discuss how the proposed defenses perform against broader metadata leakage channels encountered in real deployments. Please discuss the limitations of the evaluated threat model and the extent to which the reported results generalize to real-world deployments.}
+\reply {We thank the reviewer for this comment. (a) Packet size and timing are what an on-path observer of application traffic sees, so they remain the basis of the evaluation; the revision specifies the attacker, adds participation cadence, inter-arrival, burst and CUMUL features, and reports balanced accuracy with cross-validation and confidence intervals (Section~V-E). The result corrects the submitted claim in the opposite direction: sizes alone are not what leaks, size padding leaves the attacker at 100\,\% on the modality target, and only constant-rate shaping with cover traffic reaches 38\,\% (chance 33\,\%). (b) Section~V-I states what the simulated traces do not model: wireless side channels, IP addresses, connection counts and real network jitter. The results generalize to on-path observers of the application traffic; a real capture may be easier or harder to classify.}
+
+\action Section~V-E and Table~IX have been revised to specify the traffic-analysis features, attacker models, validation procedure, and performance of the five shaping defences. The evaluation now reports the residual leakage from timing and participation patterns when size padding is applied alone. Section~V-I explicitly identifies unmodelled channels, including wireless side channels, IP addresses, connection counts, and real network jitter, and qualifies the applicability of the simulated results.
+
+
+% R1.9 = R1.9 [fix (error)]
+\point{9) Can the reported cryptographic measurements be reproduced? Please provide additional implementation details, including software libraries, hardware configuration, benchmarking methodology, and statistical variability.}
+\reply {We thank the reviewer for this comment. Table~III gives the CPU, OS, compiler, liboqs version and commit, build flags, binding, timer, warm-up, iterations and number of processes; Table~IV reports mean and p99 and adds native liboqs timings as a cross-check of the binding overhead. The submitted Table~V could not be reproduced: its Kyber timings are 10--25$\times$ slower than any liboqs build on the hardware used, while its ECDH timings match, which points to a non-optimised Kyber implementation in the original benchmark; those numbers are withdrawn. The code, the ProVerif models and every result file are released with the paper.}
+
+\action Table~III has been added to document the processor, operating system, compiler, cryptographic-library version and commit, build options, timing procedure, warm-up, and repetition counts. Section~V-A and Table~IV now report mean and p99 cryptographic timings together with native-library measurements for assessing binding overhead. The unreproducible Kyber timings from the previous Table~V have been withdrawn. The revised methodology and benchmark results are reproduced below.
+\begin{table}[H]
+\centering
+\setcounter{table}{3}
+\color{blue}
+\caption{\color{blue}Measured primitive costs on the host of Table~III [M]: mean / p99 in ms over 5$\times$10,000 calls; native liboqs means in \si{\micro\second} for the KEMs and signatures.}
+
+\scriptsize\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+\textbf{KEM} & \textbf{KeyGen} & \textbf{Encap} & \textbf{Decap} \\
+\midrule
+\tabfrag{tab_X1_kem}
+\midrule
+\textbf{Signature} & \textbf{KeyGen} & \textbf{Sign} & \textbf{Verify} \\
+\midrule
+\tabfrag{tab_X1_sig}
+\midrule
+\textbf{Symmetric / ratchet} & \textbf{mean} & \textbf{p50} & \textbf{p99} \\
+\midrule
+\tabfrag{tab_X1_sym}
+\midrule
+\textbf{Native liboqs} (\si{\micro\second}) & \textbf{KeyGen} & \textbf{Encaps / Sign} & \textbf{Decaps / Verify} \\
+\midrule
+\tabfrag{tab_X1_native_us}
+\bottomrule
+\end{tabular}
+\end{table}
+\begin{table}[H]
+\centering
+\setcounter{table}{2}
+\color{blue}
+\caption{\color{blue}Experimental setup.}
+
+\footnotesize
+\begin{tabular}{@{}p{1.8cm}p{6.5cm}@{}}
+\toprule
+\textbf{Host} & Intel Core i9-10940X (14C/28T, AVX-512, governor \texttt{powersave}), 125\,GiB RAM, Ubuntu 22.04.5, gcc 13.1.0; three RTX 3090 used only for FL training; shared server, load average recorded per run \\
+\textbf{Libraries} & liboqs 0.16.0 (commit 5a1a854, \texttt{-O3}, \texttt{OQS\_DIST\_BUILD}, OpenSSL-backed SHA-3/AES) via liboqs-python 0.16.0.1~[48]; cryptography 50.0.2 for ECDH/ECDSA/HKDF/AES-GCM; OpenSSL 3.5.9~[49] for TLS; PyTorch 2.14; ProVerif 2.05 \\
+\textbf{Micro-benchmarks} & one pinned core, 1,000 warm-up + 10,000 timed calls, 5 fresh processes, \texttt{perf\_counter\_ns}; mean, p50, p95, p99; native \texttt{speed\_kem}/\texttt{speed\_sig} cross-check \\
+\textbf{Parameter sets} & P-384 + ML-KEM-768 (hybrid), ML-DSA-65, AES-256-GCM, HKDF-SHA-256, SHAKE-256 PRG; X25519 / ECDSA P-256 as the classical baseline \\
+\textbf{SecAgg} & fixed point 20 fractional bits in $\mathbb{Z}_{2^{32}}$; complete graph for cohorts $\le 100$, $k=4\lceil\log_2 N\rceil$ otherwise; $T_i=\lfloor|\mathcal{N}_i|/2\rfloor+1$; $R_{\mathrm{ref}}=10$ rounds \\
+\textbf{FL} & FedAvg, 20 clients / 10 per round (MIT-BIH: 43 / 10), 50 rounds, 5 local epochs, batch 32, SGD lr 0.01, momentum 0.9, seeds 0--4, targets: 90\,\% (synthetic) or 95\,\% of the no-crypto final accuracy \\
+\textbf{Links} & fibre (10\,ms RTT, 100\,Mbit/s), LTE (50\,ms, 10/20\,Mbit/s), LEO 550 and 1200\,km (SGP4 on CelesTrak ephemerides of 14 Oct.\ 2026, 25$^\circ$ mask), MEO 8,063\,km, GEO (3GPP TR 38.821 delays~[39]) \\
+\bottomrule
+\end{tabular}
+\end{table}
+\begin{quote}
+{\color{blue}Fig.~4 gives the artefact sizes of every key-establishment scheme, Table~IV and Fig.~5 the measured cost of every primitive the protocol uses, and Fig.~6 the latency distribution of ML-KEM key generation. ML-KEM-768 key generation, encapsulation and decapsulation take 0.014, 0.016 and 0.016\,ms through the Python binding and 12.0, 11.9 and 16.2\,\si{\micro\second} natively, so the binding adds 1--3\,\si{\micro\second}; ML-KEM-512 is below 0.014\,ms for every operation. The specified hybrid P-384\,+\,ML-KEM-768 costs 0.22/0.71/0.45\,ms and is dominated by P-384 (0.17/0.58/0.36\,ms); with X25519 the hybrid would cost 0.04--0.07\,ms. ML-DSA-65 signs in 0.12\,ms on average with a p99 of 0.40\,ms (rejection sampling) and verifies in 0.04\,ms; ECDSA P-256 signs in 0.03 and verifies in 0.08\,ms. One ratchet step (two HKDF calls) costs 10\,\si{\micro\second}, a mask-seed derivation 5\,\si{\micro\second}, the SHAKE-256 expansion of one mask 0.22\,ms for $d=23{,}042$ and 10.3\,ms for $d=10^6$, and AES-256-GCM over a 92\,KB update 0.03\,ms. Two conclusions replace those of the submitted version: the ``$<$1\,ms ratchet'' claim is now a measurement, and ML-KEM is \emph{cheaper} than elliptic-curve Diffie--Hellman on this host, so the earlier threefold PQC penalty, which the submitted Table~V attributed to Kyber timings 10--25$\times$ slower than any liboqs build on the hardware used here, is withdrawn.}
+\end{quote}
+\begin{quote}
+{\color{blue}\subsection{Round time and energy}
+The round time is $T_{\mathrm{round}}\approx T_{\mathrm{down}}+\max_i(T_{\mathrm{local},i}+T_{\mathrm{crypto},i})+T_{\mathrm{up}}+T_{\mathrm{server}}$, where the transfer terms are $\mathrm{RTT}/2+\text{bytes}/B_w$ for a stated link profile, $T_{\mathrm{local}}$ is measured, $T_{\mathrm{crypto}}$ sums the measured primitive costs of Algorithm~2 and $T_{\mathrm{server}}$ the measured unmasking time. Energy is estimated analytically as $E=\text{cycles}/f\times P$ from published cycle counts and datasheet power (Section~V-F); no device was measured, and the figure labels say so.}
+\end{quote}
+\begin{quote}
+{\color{blue}\subsection{Experimental setup}
+\nolabel{sec:setup}
+Table~III lists every setting; the code, the ProVerif models and the result files are released with the paper. Each result carries a provenance label: \textbf{M} measured on the host, \textbf{S} simulated, \textbf{A} analytic, \textbf{C} specification constant, \textbf{F} formal.}
+\end{quote}
+\begin{quote}
+{\color{blue}\color{blue}Key-establishment artefact sizes [C]: public key and ciphertext (ephemeral share for ECDH) per scheme, as emitted by liboqs 0.16.0 and OpenSSL; the ML-KEM values are the FIPS~203 constants.}
+\end{quote}
+\begin{quote}
+{\color{blue}\color{blue}Measured primitive costs [M], mean over 5$\times$10,000 calls (log scale): key establishment (top) and signatures (bottom).}
+\end{quote}
+\begin{quote}
+{\color{blue}\color{blue}Distribution of ML-KEM key-generation latency [M] (5,000 pooled samples per parameter set); the right-skewed tail is the shared host's scheduling noise.}
+\end{quote}
+
+
+% R1.10 = R1.10 [moderate claim]
+\point{10) Are the healthcare conclusions sufficiently supported by the selected datasets? KU-HAR, PAMAP2, and synthetic ECG are useful benchmarks but do not fully represent large-scale clinical federated learning workloads. Please discuss the limitations of generalizing the results.}
+\reply {We thank the reviewer for this comment. The MIT-BIH Arrhythmia database is now a primary workload with one client per patient, which gives a natural non-IID federation of 43 clients; PAMAP2 is taken from the UCI repository; KU-HAR is kept as a wearable-sensing workload (93 corrupted windows of the released file are dropped). The synthetic ECG workload remains only as the reproduction of the submitted experiments and is labelled as such. The healthcare conclusions are limited to what these data support: the secure-aggregation costs do not depend on the modality, and learning results are reported per dataset without generalization claims (Section~V-I).}
+
+\action Section~IV-C has been expanded to document dataset sources, preprocessing, partitioning, and the role of each workload. MIT-BIH has been added as a clinical benchmark with 43 patient-based clients, and Table~VII now reports the corresponding learning results. The synthetic ECG workload is identified as a reproduction of the original setting. Section~V-I limits the healthcare conclusions to the evaluated workloads and discusses the constraints on generalisation. The dataset description and results are reproduced below.
+\begin{quote}
+{\color{blue}\emph{Datasets.} KU-HAR~[43] (20,750 three-second windows of smartphone accelerometer and gyroscope data, 18 activities, shape $(6,300)$; 93 windows of the released file contain values above $10^{3}$\,m/s$^2$ and are dropped). PAMAP2~[44] from the UCI repository (protocol recordings of nine subjects, 12 activities, 40 channels: heart rate plus three IMUs, windows of 256 samples at 100\,Hz with 50\,\% overlap, 14,854 windows). MIT-BIH Arrhythmia~[45], [46] (44 records, paced records excluded as recommended by AAMI, 100,688 beats of 300 samples centred on the annotated R peak, normal versus non-normal, one client per patient: 43 clients). A synthetic ECG workload (6,000 windows of 300 samples, normal versus abnormal) is kept as the workload of the submitted experiments; its generator is released. All inputs are z-scored per channel with training-set statistics; splits are 70/15/15, per patient for MIT-BIH.}
+\end{quote}
+\begin{table}[H]
+\centering
+\setcounter{table}{6}
+\color{blue}
+\caption{\color{blue}Learning results [S], 5 seeds, mean $\pm$ std: last-10-round test accuracy and macro-F1, target, and rounds to target (seeds reaching it).}
+
+\scriptsize\setlength{\tabcolsep}{3pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}llrrllrl@{}}
+\toprule
+dataset & partition & clients & params & acc (\%) & macro-F1 & target (\%) & rounds to target \\
+\midrule
+\tabfrag{tab_X6_learning}
+\bottomrule
+\end{tabular}}
+\end{table}
+
+
+
+\newpage
+%%%%%%%% Reviewer 2
+\reviewersection
+\justifying{ We appreciate the Reviewer~\#2 for the feedback that helped enhance the clarity of our work.}
+
+% R2.1 = R2.1a, R2.1b, R2.1c [clarify/rewrite; new experiment; new experiment]
+\point{This manuscript presents a relevant and timely contribution to quantum-resilient federated learning for healthcare; however, the authors are encouraged to improve the clarity of the methodological description, strengthen the rigor of the security analysis, and provide more comprehensive experimental validation to better support the effectiveness and practical applicability of the proposed approach.}
+\reply {We thank the reviewer for the kind comments. (a) Clarity: the layering, the threat model and the protocol are stated in Sections~III-A--III-F with a stack figure, one merged algorithm for secure aggregation and a setup table (Table~III) that lists every hyperparameter, library version and benchmark setting; the submitted version gave none of the learning hyperparameters. (b) Security rigor: Section~III-G adds a PQ forward-secrecy theorem with a proof sketch and a ProVerif model that checks the key schedule under four adversaries for both the revised and the submitted design (Table~II); the submitted design fails the mask-seed secrecy queries, which is the flaw that was corrected. (c) Validation: every experiment was redone with five seeds, identical seeds across security modes, provenance labels and a stated methodology, and three studies were added (dropout correctness, communication scaling to $N=1000$, metadata leakage under five defences), together with real clinical data (MIT-BIH, one client per patient).}
+
+\action Sections~III-A--III-G have been reorganised to clarify the protocol layers, threat model, aggregation procedure, and security guarantees. The security analysis now includes a forward-secrecy theorem and a ProVerif comparison of the revised and original designs, with the formal results reported in Table~II. Table~III specifies the implementation and experimental settings, and Sections~V-A--V-G provide the expanded evaluation of cryptographic costs, scalability, dropout recovery, learning, metadata leakage, energy estimates, and NTN operation. Representative security and learning-methodology excerpts are provided below.
+\begin{quote}
+{\color{blue}\begin{theorem}[PQ forward secrecy of round keys and mask seeds]
+\nolabel{thm:pqfs}
+Assume $\mathsf{HKDF}$ is a dual PRF, ML-KEM-768 is IND-CCA secure \emph{or} the gap Diffie--Hellman assumption holds on P-384, ML-DSA-65 is EUF-CMA secure, and erased state is unrecoverable. Then for every adversary $\mathcal{A}_Q$ that corrupts a client or the server at round $t^\ast$ and later solves discrete logarithms, the round keys $SK_t$ and the mask seeds $k^t_{ij}$ of all rounds $t<t^\ast$ are PQ-FS secure. If $\mathcal{A}_Q$ is passive after the compromise, the keys derived after the next signed refresh are secret again.
+\end{theorem}}
+\end{quote}
+\begin{quote}
+{\color{blue}\emph{Learning.} One 1-D CNN per dataset (three convolutional layers, 32--64 channels, global pooling; 23,042--31,778 parameters, i.e.\ 92--127\,KB per float32 update), FedAvg with 20 clients and 10 per round (43 natural clients for MIT-BIH), 50 rounds, 5 local epochs, batch 32, SGD with learning rate 0.01 and momentum 0.9, IID and Dirichlet($\alpha{=}0.5$) label-skew partitions~[47], five seeds. The hyperparameters were selected once on the no-crypto arm (seed 0, IID, 10 rounds) and then frozen for every partition and security mode; the security mode never touches the learning random stream, which is verified by comparing per-round accuracies and model hashes across modes.}
+\end{quote}
+
+
+
+\newpage
+%%%%%%%% Reviewer 3
+\reviewersection
+\justifying{Reviewer~\#3 raised a detailed review that identified verified errors in the dropout handling, the time-to-accuracy figures and the energy provenance. Each comment is addressed below.}
+
+% R3 summary = R3.0 [fix (error)]
+\point{However, there are substantial concerns regarding novelty, experimental substantiation, internal consistency, and the extent to which several claimed contributions are actually demonstrated. Much of the quantitative evaluation reproduces already-established characteristics of standardized post-quantum cryptography, while the components that could potentially differentiate the work—forward-secret federated-learning key management, metadata protection, secure aggregation under heterogeneous/asynchronous participation, and non-terrestrial network operation—receive considerably weaker validation. The study is ambitious in scope but currently appears closer to an integration of several existing mechanisms than a sufficiently differentiated journal-level contribution.}
+\reply {We appreciate the reviewer for the constructive feedback. The review identified three verified errors (the dropout handling, the time-to-accuracy confound and the energy provenance) and several inconsistencies; all were corrected, and the claims that the new measurements do not support were withdrawn. On the other points the manuscript was narrowed to the aggregation core, with the remaining studies kept as supporting evaluation because the Associate Editor requested them. The individual points follow.}
+
+\action The manuscript has been refocused on forward-secret, dropout-resilient post-quantum secure aggregation and its validation. The dropout-handling error, confounded time-to-accuracy estimates, and unsupported energy claims have been corrected, and claims not supported by the revised evaluation have been withdrawn. Supporting benchmarks and deployment studies have been retained with a narrower interpretation. The individual responses below identify the changes and their manuscript locations.
+
+
+% R3.1 = R3.1 [moderate claim]
+\point{First, the novelty of the core PQC evaluation is limited. The main findings—larger ML-KEM key/ciphertext sizes, sub-millisecond cryptographic processing, higher energy cost on constrained devices, and increasing dominance of communication latency—are already well established. Recent works such as https://arxiv.org/pdf/2605.06881 evaluate similar aspects including ML-KEM/ML-DSA, hybrid cryptography, heterogeneous platforms, energy, communication overhead, and impaired network conditions. Demonstrating comparable trends in a federated-learning setting does not by itself establish a sufficiently strong journal-level contribution.}
+\reply {We appreciate the reviewer for the kind comment. The PQC size and timing measurements were never meant as the main result, and the revision no longer presents them as a contribution: they appear once, in Table~IV, as the inputs of the cost model, with the methodology requested in comment~R3.4 and a native cross-check. They are retained because the scaling, energy and time-to-accuracy models of Sections~V-B--V-F depend on them. The contribution list names the protocol, its analysis and the evaluation methodology, and the relation to the benchmark studies~[14], [15] is stated in Section~II and Table~I.}
+
+\action The contribution statement in Section~I has been revised to emphasise the aggregation protocol, its security analysis, and the evaluation methodology. Section~II now distinguishes these contributions from the established PQC benchmarking results reported in the cited studies. Section~V-A presents the primitive measurements as inputs to the communication, energy, and time-to-accuracy analyses. The revised positioning is illustrated below.
+\begin{quote}
+{\color{blue}\subsection{Federated learning, PQ-TLS and what it does not cover}
+Production FL deployments rely on centralized orchestration over long-lived TLS channels~[23], [24], [25]. TLS~1.3~[26] with a hybrid key share (X25519MLKEM768) and an ML-DSA certificate chain is now available in mainstream libraries, and recent measurement studies quantify its cost: Demir \emph{et al.}~[14] benchmark PQ versus classical primitives at the micro and transport layers, and Kudaloor and Aijaz~[15] evaluate PQC techniques experimentally for 6G. These studies establish that PQ-TLS is deployable; they do not address what happens \emph{inside} an FL round once the TLS channel ends at the aggregator. A per-connection ephemeral key gives TLS forward secrecy for the channel, and \texttt{KeyUpdate} re-keys it, but neither mechanism reaches the client-to-client secrets on which secure aggregation depends.}
+\end{quote}
+\begin{quote}
+{\color{blue}\subsection{Secure aggregation and its cryptographic dependencies}
+Bonawitz \emph{et al.}~[16] introduced pairwise masking with Shamir-based recovery of dropped clients, and Bell \emph{et al.}~[17] reduced its $O(N^2)$ cost with $k$-regular neighbour graphs. Both derive the pairwise secrets from Diffie--Hellman, which HNDL breaks retrospectively. Post-quantum variants replace Diffie--Hellman with lattice KEMs~[18] or with key-homomorphic PRFs~[20]; PQSF~[19] builds a PQ privacy-preserving FL scheme on NewHope-style primitives. Surveys~[27] note that forward secrecy of the aggregation layer and robustness to dropout remain open in most PQ proposals. Blockchain-integrated designs add PQ signatures for auditability: PQS-BFL~[28], [29] authenticates updates with ML-DSA-65 and PQBFL~[30] uses ratcheting for forward secrecy and post-compromise security of its channels; neither claims to hide individual updates from the aggregator. Earlier PQ-FL frameworks for mobile edge and cloud settings~[31], [32] treat PQC as a drop-in replacement and evaluate latency only.}
+\end{quote}
+
+
+% R3.2 = R3.2a, R3.2b [new experiment; fix (error)]
+\point{Second, the potentially distinctive security contributions are not validated rigorously enough. The combination of hybrid ECDH/ML-KEM, HKDF-based ratcheting, secure deletion, and periodic reseeding is reasonable, but these are established cryptographic mechanisms. The claimed forward-secrecy advantage would require a stronger formal security analysis or a convincing new systems result. There is also a more fundamental issue with secure aggregation: asynchronous or quorum-based participation is assumed, while pairwise masks require exact cancellation unless an explicit client-dropout recovery mechanism is provided.}
+\reply { We appreciate the reviewer for this comment. (a) Section~III-G now gives a game-based theorem for PQ forward secrecy of the round keys and mask seeds with a proof sketch, and a ProVerif model with four adversaries (quantum HNDL, KEM break, both, neither) and a state compromise after round~1 (Table~II). The model contains the submitted design as a control: its static pairwise seeds make every past and future mask derivable after the compromise. The contradictory ``self-healing'' sentence was removed; the manuscript states that there is no post-compromise security until the next signed refresh, and the model confirms that the refreshed key is secret again. (b) The submitted masks cancelled only when every cohort member reported, so quorum aggregation produced a corrupted aggregate (Table~VI: relative error of order $10^{4}$ at 10\,\% dropout, and a model that no longer trains). Algorithm~2 adds double masking with Shamir shares and the reveal of one-round seeds for dropped peers; it recovers the exact sum in every tested case except draws below the threshold, and training at 10\,\% dropout matches the plaintext baseline (final accuracy 97.0\,\% versus 97.0\,\%; the submitted algorithm ends at 48.2\,\%).}
+
+\action Section~III-E has been corrected to distinguish forward secrecy from security recovery after a signed refresh. Section~III-G now includes Theorem~1, its proof sketch, and the ProVerif results in Table~II, covering the revised and original key schedules under the stated adversary models. Algorithm~2 has been revised to incorporate dropout recovery, and Section~V-C with Table~VI evaluates aggregate correctness and the effect of dropout on training. Relevant formal-analysis and recovery excerpts are provided below.
+\begin{table}[H]
+\centering
+\setcounter{table}{5}
+\color{blue}
+\caption{\color{blue}Aggregate error under dropout before upload [S], $d=23{,}042$, 5 seeds: relative $L_2$ error and success rate of the submitted Algorithm~2 (static seeds, no recovery) and of Algorithm~2; measured masking and server time of the revised protocol.}
+
+\scriptsize\setlength{\tabcolsep}{2pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}rrrrrrrrr@{}}
+\toprule
+$N$ & drop\% & dropped & \multicolumn{2}{c}{submitted: err / ok\%} & \multicolumn{2}{c}{revised: err / ok\%} & mask ms & server ms \\
+\midrule
+\tabfrag{tab_X2_aggregation}
+\bottomrule
+\end{tabular}}
+\end{table}
+\begin{quote}
+{\color{blue}Table~VI and Fig.~8 isolate the aggregation layer: $N\in\{10,50,100\}$ clients, $d=23{,}042$, dropout rates from 1 to 30\,\%, five seeds, with clients dropping either before uploading or after uploading but before the reveal phase. The submitted Algorithm~2 has no recovery path: in every draw with at least one missing client (before upload) the uncancelled masks leave a relative $L_2$ error between 2392 and 10583, i.e.\ the aggregate is random, and its success rate is 0\,\%. The revised protocol recovers the exact sum over the survivors in 118 of the 119 draws with a missing client (maximum relative error $6\times10^{-6}$, the fixed-point encoding), including the harder case of clients that vanish between upload and reveal; the single failure is a draw in which a survivor kept fewer than $T_i$ live neighbours. At $N=100$ and 10\,\% dropout the revised protocol costs 27\,ms of masking per client and 1.2\,s of server recovery. Training a model under 10\,\% dropout shows the consequence: with the submitted masking the synthetic-ECG model ends at 48.2\,$\pm$\,4.0\,\% accuracy and never reaches the 90\,\% target, whereas the revised protocol ends at 97.0\,$\pm$\,1.4\,\%, identical to plaintext FedAvg over the survivors (97.0\,$\pm$\,1.4\,\%; maximum per-round difference 0.89\,pp, from the fixed-point encoding).}
+\end{quote}
+
+
+% R3.3 = R3.3a, R3.3b [fix (error); fix (error)]
+\point{Third, several headline experimental claims are weakly substantiated. Specific wall-clock time-to-accuracy values are reported, although the learning results mainly show accuracy versus training rounds. Since encryption does not alter gradients, similar accuracy per round is expected. Likewise, claims regarding metadata-leakage reduction need considerably more detail on the attacker classifier, traffic features, dataset construction, train/test procedure, baseline accuracy, feature importance, and statistical confidence. These aspects could provide real novelty, but currently receive much less experimental support than the routine PQC benchmarks.}
+\reply {We appreciate the reviewer for this comment. (a) The submitted time-to-accuracy values were the product of a seed-dependent rounds-to-target (each curve was a single run with its own random trajectory) and a per-mode round-time constant that no measurement supports; those values are withdrawn. The qualitative statement of the submission, that PQC does not degrade learning, was correct and is now established properly: with the learning random stream fixed across security modes, every mode reaches the target in the same round (Section~V-D; maximum per-round accuracy difference 2.87\,pp from the fixed-point encoding), and time-to-accuracy is computed as rounds-to-target times a round time built from measured local-training, measured crypto and modelled transfer times on stated link profiles, with five seeds and standard deviations (Table~VIII). For example, kuhar iid: 14\,s without crypto versus 14\,s with the hybrid protocol on LTE (+4.2\,\%); mitbih natural: 8\,s without crypto versus 8\,s with the hybrid protocol on LTE (+2.4\,\%). (b) The metadata study was redone with a specified attacker, cross-validation over clients and confidence intervals (Section~V-E, Table~IX); the 20--40\,\% claim is withdrawn because the traces do not support it, and the manuscript now reports which defence works and what it costs.}
+
+\action Section~IV-C now specifies the learning hyperparameters and use of identical learning random streams across security modes. Section~V-D and Tables~VII and~VIII distinguish rounds-to-target from time-to-target and document the measured and modelled components used to calculate the latter. The unsupported time-to-accuracy values have been removed from the abstract. Section~V-E and Table~IX have been expanded to document the metadata attackers, traffic features, validation procedure, uncertainty, and defence costs, and the previous 20--40\,\% reduction claim has been withdrawn. Relevant excerpts are provided below.
+\begin{quote}
+{\color{blue}Table~VII and Fig.~9 report accuracy and macro-F1 for every dataset and partition, Fig.~10 the per-round accuracy of the three security arms on the same seed, and Table~VIII the round time and time-to-target per security mode. Two facts replace the submitted Fig.~8 and its abstract numbers. First, the security mode does not change learning. With the same seed, the no-crypto, classical-with-submitted-masking and hybrid-with-revised-aggregation arms produce the same per-round test accuracy on synthetic ECG to the last digit; on PAMAP2 and MIT-BIH they differ by at most 0.13 and 0.07\,pp in any of 20 rounds, and on KU-HAR by at most 2.9\,pp in a single round (median 0.2\,pp), the growth of the $2^{-20}$ fixed-point rounding of the masked aggregate through a chaotic optimisation; the submitted curves differed by several points because each mode was a separate random run, and the seed-to-seed spread here is 1.2--5.3\,pp. Second, time-to-target therefore differs between modes only through the per-round crypto cost: 3.5\,ms per client and 21.7\,ms on the server for the hybrid protocol with a cohort of ten (Section~V-B), plus the extra control-plane bytes, against 0.68\,s of local training per round on this host and a 0.18\,s LTE transfer. The hybrid round takes 0.89\,s instead of 0.86\,s on KU-HAR, and time-to-target grows by 2.4--4.9\,\% across the seven settings (Table~VIII); with classical X25519 and ECDSA it grows by 3.0\,\% on KU-HAR, i.e.\ the post-quantum primitives add 1.2\,\% over the classical protocol. Accuracy itself: KU-HAR reaches 78.7\,$\pm$\,1.2\,\% (IID) and 75.2\,\% under Dirichlet skew with the shared hyperparameters, PAMAP2 97.5\,\%, synthetic ECG 90.0\,$\pm$\,5.3\,\% with 20 clients (4 of 5 seeds reach 90\,\% within 50 rounds), and MIT-BIH with one client per patient 89.3\,\% accuracy and 0.73 macro-F1; because the normal class alone gives 89\,\% on MIT-BIH, its target is defined on macro-F1 (Table~III). Hyperparameters were fixed once for all datasets; no per-mode tuning took place.}
+\end{quote}
+\begin{table}[H]
+\centering
+\setcounter{table}{6}
+\color{blue}
+\caption{\color{blue}Learning results [S], 5 seeds, mean $\pm$ std: last-10-round test accuracy and macro-F1, target, and rounds to target (seeds reaching it).}
+
+\scriptsize\setlength{\tabcolsep}{3pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}llrrllrl@{}}
+\toprule
+dataset & partition & clients & params & acc (\%) & macro-F1 & target (\%) & rounds to target \\
+\midrule
+\tabfrag{tab_X6_learning}
+\bottomrule
+\end{tabular}}
+\end{table}
+\begin{table}[H]
+\centering
+\setcounter{table}{7}
+\color{blue}
+\caption{\color{blue}Round time (s) / time-to-target (s) per security mode on the LTE profile [S from M inputs]: no crypto, classical (X25519 + ECDSA P-256), PQ (ML-KEM-768 + ML-DSA-65), hybrid (P-384 + ML-KEM-768 + ML-DSA-65); all modes share the identical learning trajectory.}
+
+\scriptsize\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+setting & none & classical & PQ & hybrid \\
+\midrule
+\tabfrag{tab_X6_tta_lte}
+\bottomrule
+\end{tabular}
+\end{table}
+\begin{quote}
+{\color{blue}\color{blue}Test accuracy per round [S], mean $\pm$ std over 5 seeds, no-crypto arm (every security mode follows the same curve); dashed line = target.}
+\end{quote}
+\begin{quote}
+{\color{blue}\color{blue}Identity check [S]: KU-HAR, seed 1, 20 rounds; no crypto, ECDH with the submitted masking, and the hybrid revised protocol run on the same random stream; lower panel: per-round difference to the no-crypto arm.}
+\end{quote}
+
+
+% R3.4 = R3.4a, R3.4b [fix (error); fix (error)]
+\point{Fourth, the experimental methodology raises reproducibility and validity concerns. ML-KEM timing is described using a system with three RTX 3090 GPUs, although the relevant CPU, cryptographic library, compiler settings, optimization flags, and detailed timing methodology are not sufficiently specified. More importantly, energy results across smartphone, Raspberry Pi, and ESP32-class devices are presented with an almost uniform threefold inflation, while it is unclear which values are physically measured, simulated, or analytically derived. The distinction between measured, simulated, and extrapolated results should be made explicit.}
+\reply { We appreciate the reviewer for this comment. (a) The host does have three RTX~3090 GPUs, but they are irrelevant to the cryptographic timings, and the CPU, library and build were not named; this is now stated. Table~III gives the CPU, OS, compiler, liboqs version and commit, build options, binding, timer, warm-up, iterations and processes, and Table~IV reports mean, p99 and native timings; the GPUs are used only for FL training and the text says so. The submitted Kyber timings could not be reproduced with any liboqs build on this hardware and are withdrawn. (b) The submitted energy values came from a constant-ratio model: the ``uniform $3\times$'' was an input of that model, and the device constants were not stated. All energy numbers are now analytic estimates from published cycle counts and datasheet power, labelled [A] in Table~X, and every caption states whether its contents are measured, simulated, analytic, constant or formal. With verified inputs, ML-KEM-768 key agreement costs about 1.5$\times$ an X25519 agreement on a Cortex-M4F (0.55 versus 0.36\,mJ), not $3\times$, and two orders of magnitude less than the 90\,mJ the submission attributed to an ESP32.}
+
+\action Table~III now records the CPU-based cryptographic benchmarking environment and distinguishes it from the GPU resources used for FL training. Section~V-A and Table~IV replace the unreproducible Kyber timings with measurements obtained under the documented methodology. Section~V-F and Table~X replace the constant-ratio energy claims with analytic estimates based on published timing or cycle-count data and power specifications. Provenance labels have been added to all result captions to distinguish measured, simulated, analytic, constant, and formal results. Relevant methodology and energy-estimation excerpts are provided below.
+\begin{table}[H]
+\centering
+\setcounter{table}{2}
+\color{blue}
+\caption{\color{blue}Experimental setup.}
+
+\footnotesize
+\begin{tabular}{@{}p{1.8cm}p{6.5cm}@{}}
+\toprule
+\textbf{Host} & Intel Core i9-10940X (14C/28T, AVX-512, governor \texttt{powersave}), 125\,GiB RAM, Ubuntu 22.04.5, gcc 13.1.0; three RTX 3090 used only for FL training; shared server, load average recorded per run \\
+\textbf{Libraries} & liboqs 0.16.0 (commit 5a1a854, \texttt{-O3}, \texttt{OQS\_DIST\_BUILD}, OpenSSL-backed SHA-3/AES) via liboqs-python 0.16.0.1~[48]; cryptography 50.0.2 for ECDH/ECDSA/HKDF/AES-GCM; OpenSSL 3.5.9~[49] for TLS; PyTorch 2.14; ProVerif 2.05 \\
+\textbf{Micro-benchmarks} & one pinned core, 1,000 warm-up + 10,000 timed calls, 5 fresh processes, \texttt{perf\_counter\_ns}; mean, p50, p95, p99; native \texttt{speed\_kem}/\texttt{speed\_sig} cross-check \\
+\textbf{Parameter sets} & P-384 + ML-KEM-768 (hybrid), ML-DSA-65, AES-256-GCM, HKDF-SHA-256, SHAKE-256 PRG; X25519 / ECDSA P-256 as the classical baseline \\
+\textbf{SecAgg} & fixed point 20 fractional bits in $\mathbb{Z}_{2^{32}}$; complete graph for cohorts $\le 100$, $k=4\lceil\log_2 N\rceil$ otherwise; $T_i=\lfloor|\mathcal{N}_i|/2\rfloor+1$; $R_{\mathrm{ref}}=10$ rounds \\
+\textbf{FL} & FedAvg, 20 clients / 10 per round (MIT-BIH: 43 / 10), 50 rounds, 5 local epochs, batch 32, SGD lr 0.01, momentum 0.9, seeds 0--4, targets: 90\,\% (synthetic) or 95\,\% of the no-crypto final accuracy \\
+\textbf{Links} & fibre (10\,ms RTT, 100\,Mbit/s), LTE (50\,ms, 10/20\,Mbit/s), LEO 550 and 1200\,km (SGP4 on CelesTrak ephemerides of 14 Oct.\ 2026, 25$^\circ$ mask), MEO 8,063\,km, GEO (3GPP TR 38.821 delays~[39]) \\
+\bottomrule
+\end{tabular}
+\end{table}
+\begin{table}[H]
+\centering
+\setcounter{table}{9}
+\color{blue}
+\caption{\color{blue}Analytic energy per operation [A], listed as keygen / encaps-or-sign / decaps-or-verify: Cortex-M4F at 160\,MHz, 65\,mW (pqm4 cycles~[51], X25519 from~[52], power from~[50]); Raspberry Pi 4 (timings from~[53], 3.0\,W~[54]).}
+
+\scriptsize\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Cortex-M4F, 160\,MHz} & $t$ (ms) & $E$ (mJ) \\
+\midrule
+\tabfrag{tab_X7_m4}
+\midrule
+\textbf{Raspberry Pi 4} & $t$ (ms) & $E$ (mJ) \\
+\midrule
+\tabfrag{tab_X7_rpi4}
+\midrule
+\textbf{Epoch setup, cohort 10, M4F} & per epoch (mJ) & per round at $R_{\mathrm{ref}}{=}10$ (mJ) \\
+\midrule
+\tabfrag{tab_X7_epoch}
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+% R3.5 = R3.5a, R3.5b [new experiment; moderate claim]
+\point{Fifth, the healthcare and NTN dimensions are not sufficiently integral to the technical contribution. The evaluation mainly uses human-activity-recognition datasets together with a synthetic ECG-like workload, so most security conclusions appear generic to federated IoT rather than specifically biomedical. The NTN aspect is even weaker: high latency and reduced bandwidth appear to be imposed as network conditions, after which the expected conclusion is drawn that GEO/MEO delay dominates sub-millisecond cryptographic processing. Without realistic LEO/MEO/GEO parameters, intermittent connectivity, handovers, access architecture, or representative traces, NTN appears appended rather than technically essential and should not be presented as a major contribution.}
+\reply {We appreciate the reviewer for this comment. (a) MIT-BIH with one client per patient is now a primary workload (43 natural clients) and PAMAP2 comes from the UCI repository; KU-HAR and PAMAP2 are retained as wearable-sensing workloads of the kind IoMT deployments carry, and the synthetic ECG set is kept only as the reproduction of the submitted experiments. (b) Imposing a latency does not make a study ``NTN'', and the revision no longer does that: Section~V-G propagates LEO constellations with SGP4 from public ephemerides to obtain visibility windows, slant-range delays and handovers, uses the 3GPP~TR~38.821 delays for GEO, lets clients drop out of a round when no satellite is visible, and compares three re-key policies on reconnect. On the 550\,km LEO link, rounds complete in 100\,\% of cases with the application ratchet versus 100\,\% when a full PQ handshake is paid on every reconnect, and the GEO round time is 1.8\,s against 0.9\,s on LTE. The submitted conclusion that latency dominates holds for GEO; on LEO, visibility and handovers dominate. NTN is presented as a deployment case and is no longer in the contribution list.}
+
+\action Section~IV-C and Table~VII have been updated to include patient-based MIT-BIH experiments and clarify the roles of the wearable-sensing and synthetic workloads. Section~V-G and Table~XI now evaluate NTN operation using orbital propagation, visibility windows, handovers, and alternative reconnection policies. Section~I has been revised to position NTN as a supporting deployment case study. The relevant dataset and deployment descriptions are reproduced below.
+\begin{quote}
+{\color{blue}\emph{Datasets.} KU-HAR~[43] (20,750 three-second windows of smartphone accelerometer and gyroscope data, 18 activities, shape $(6,300)$; 93 windows of the released file contain values above $10^{3}$\,m/s$^2$ and are dropped). PAMAP2~[44] from the UCI repository (protocol recordings of nine subjects, 12 activities, 40 channels: heart rate plus three IMUs, windows of 256 samples at 100\,Hz with 50\,\% overlap, 14,854 windows). MIT-BIH Arrhythmia~[45], [46] (44 records, paced records excluded as recommended by AAMI, 100,688 beats of 300 samples centred on the annotated R peak, normal versus non-normal, one client per patient: 43 clients). A synthetic ECG workload (6,000 windows of 300 samples, normal versus abnormal) is kept as the workload of the submitted experiments; its generator is released. All inputs are z-scored per channel with training-set statistics; splits are 70/15/15, per patient for MIT-BIH.}
+\end{quote}
+\begin{table}[H]
+\centering
+\setcounter{table}{10}
+\color{blue}
+\caption{\color{blue}FL rounds over terrestrial and non-terrestrial links [S], 20 clients, cohort 10, 50 rounds, 120\,s deadline, 5 seeds: one-way delay, visibility, round completion, participation, round time, time-to-target, reconnects and reconnect bytes per policy.}
+
+\scriptsize\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}llrrrrrlrr@{}}
+\toprule
+link & re-key policy & OWD (ms) & visible \% & completed \% & participants & round (s) & TTA (s) & reconnects & reconnect KB \\
+\midrule
+\tabfrag{tab_X8_ntn}
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+% R3.6 = R3.6 [moderate claim]
+\point{Last but not least, the work is too broad relative to the depth of validation and does not clearly establish what is fundamentally new. It combines PQC, federated learning, secure aggregation, forward secrecy, HNDL, metadata protection, traffic padding, heterogeneous IoMT energy, healthcare compliance, and NTN. At the same time, the strongest quantitative results concern well-understood PQC properties, while the more potentially original elements—dropout-resilient secure aggregation, formally justified forward secrecy, metadata protection, and realistic end-to-end deployment—are underdeveloped. The state-of-the-art comparison should therefore focus less on small differences in key-generation or decapsulation timing and more on whether the proposed system delivers a genuinely new security or systems capability.}
+\reply {We appreciate the reviewer for this comment. The manuscript is narrowed to the secure-aggregation core and its analysis; PQC benchmarks, energy and NTN are supporting evaluation and are kept at that level because the Associate Editor asked for them to be strengthened rather than removed. The regulatory discussion is reduced to two sentences in Section~V-I, and the threats-to-validity paragraph there states what the evaluation does not establish.}
+
+\action Section~I has been revised to centre the contribution on secure aggregation, forward secrecy, and their validation. Section~V-I now provides a condensed regulatory discussion and states the principal limitations and threats to validity. The previous Sections~III-H, V-D and~V-E have been removed or merged into the revised structure to reduce repetition and improve focus. The resulting scope and limitations are illustrated below.
+\begin{quote}
+{\color{blue}Three deployment regimes follow from the measurements. Cross-silo hospital federations ($N\le 100$, fibre or LTE) can run the complete-graph protocol with every property enabled: the per-epoch setup is at most a few hundred kilobytes per client and the per-round control plane adds less than 10\,\% to the update. Gateway-mediated IoMT fleets should let the gateway hold the chain states and run Algorithm~2 on behalf of the sensors, because the per-epoch signature verifications, not the KEM, dominate the constrained-device energy. Large or intermittently connected cohorts (NTN, $N\ge 500$) need the $k$-regular graph and the ratchet: re-running the PQ agreement on every reconnect multiplies the control-plane bytes by three and adds a round trip on links where a round trip is the dominant cost.
+
+\emph{Threats to validity.} All learning and traffic results are simulations on one shared x86 host; compute times were measured there and transfer times modelled from stated link profiles, so absolute round times are not device measurements and the load average is reported with every run. The traffic-analysis traces are generated by the implementation, not captured on a network, and model neither wireless side channels~[21] nor IP-layer observables such as endpoint addresses and connection counts, which remain visible by construction; a real capture may be easier or harder to classify. Energy figures are analytic and depend on the cited cycle counts, clocks and datasheet currents; the ESP32 and smartphone tiers of the submitted version are not estimated because no verified ML-KEM figures exist for them. The symbolic analysis is bounded to three rounds and treats the server as honest-but-curious; the theorem is a proof sketch. The hyperparameters were selected once on the no-crypto arm and the synthetic ECG workload is ours. QMetaSafe aligns with HIPAA and GDPR data-minimization and encryption-in-transit expectations but is a technical control, not a compliance artefact.}
+\end{quote}
+
+
+% R3 overall = R3.7 [moderate claim]
+\point{Overall, the topic is timely and there is a potentially publishable core around quantum-resistant, forward-secret secure aggregation for healthcare federated learning with metadata-leakage protection. However, the current work does not establish sufficient novelty or experimental rigor for a strong journal contribution. The main concerns are substantial overlap with recent PQC benchmarking literature, incomplete validation of the claimed forward-secrecy and metadata-protection contributions, inconsistency between asynchronous participation and pairwise masking, unclear hardware/energy methodology, and a superficial NTN treatment. Therefore, this reviewer cannot recommend this work for publication.}
+\reply {We appreciate the reviewer for this comment. The revision follows this recommendation: it is built around forward-secret, dropout-resilient PQ secure aggregation (Algorithm~2), its formal analysis (Section~III-G) and a reproducible evaluation (Sections~IV-C--V-H); the remaining material is condensed and labelled as supporting evidence. The inconsistencies listed in the review (figure references, mixed parameter sets in the comparison table, the journal name in the header, the year of ``this study'', the ``Dataset'' column header, inconsistent rounding) were corrected.}
+
+\action The manuscript has been reorganised around the revised secure-aggregation protocol, formal security analysis, and reproducible experimental evaluation. Supporting material has been condensed, and figure references, comparison-table parameter sets, the journal header, the study year, the dataset-column heading, and numerical rounding have been corrected. Table~\ref{edited} summarises the changes in manuscript length and content.
+\begin{quote}
+{\color{blue}This revision re-centres QMetaSafe on the one property that post-quantum TLS cannot give a federated-learning system: secure aggregation whose pairwise mask seeds are forward secret and whose aggregate survives client dropout. A signed hybrid P-384\,+\,ML-KEM-768 bootstrap, a per-pair mask-seed ratchet, double masking with threshold recovery and re-key-on-reveal achieve this at a per-round control-plane cost that is within 10\,\% of the bare update, with a per-epoch setup that the $k$-regular graph keeps linear in $k$ rather than in $N$. A reduction-style theorem and a ProVerif model confirm forward secrecy of round keys and mask seeds under a quantum harvest-now-decrypt-later adversary and under a KEM break, and show that the static seeds of the submitted design leaked every past mask. Measured with a stated methodology, ML-KEM is no more expensive than elliptic-curve Diffie--Hellman on the host used here and about 1.5$\times$ on a Cortex-M4F by published cycle counts; with identical seeds, post-quantum key establishment changes neither the learning curve nor the time to accuracy by more than the per-round crypto cost. The traffic-analysis study is reported as found: padding sizes alone does not stop an attacker that reads timing, and only constant-rate shaping with cover traffic approaches chance, at a bandwidth cost that is quantified. Future work includes a C implementation of the unmasking path, measurements on real IoMT devices and wireless captures, post-compromise security between refreshes, and robustness against active (poisoning) clients, which this work does not address.}
+\end{quote}
+
+
+\bigskip\hrule\bigskip
+\noindent In summary, the revision corrects the dropout flaw and the inconsistent hardware, energy and time-to-accuracy statements, withdraws the results that the new measurements do not support, and adds the security analysis and the measured studies that were requested. All changes are marked in \textcolor{blue}{blue} in the revised manuscript.
+
+\end{document}

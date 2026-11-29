@@ -1,0 +1,1285 @@
+\documentclass[journal, comsoc, twoside]{IEEEtran}
+
+\IEEEoverridecommandlockouts
+% The preceding line is only needed to identify funding in the first footnote. If that is unneeded, please comment it out.
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+%\usepackage[]{algpseudocode}
+\usepackage{graphicx}
+\graphicspath{{./}{./Images/}{./Images/figures/}}
+\usepackage{amssymb}
+\usepackage{textcomp}
+%\usepackage{hyperref}
+\usepackage{balance}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{multirow}
+\usepackage{orcidlink}
+\usepackage[ruled,vlined,linesnumbered]{algorithm2e}
+%\usepackage[]{algpseudocode}
+\makeatletter
+\providecommand\caption@documentclass{standard}
+\makeatother
+\usepackage{subcaption}
+\usepackage{pifont} 
+\usepackage[utf8]{inputenc}
+\usepackage[ruled,vlined]{algorithm2e}
+\hyphenation{op-tical net-works semi-conduc-tor IEEE-Xplore}
+\hbadness=10000
+\vbadness=10000
+\hfuzz=20pt
+\vfuzz=20pt
+
+%\usepackage[utf8]{inputenc}
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+\begin{document}
+
+\title{A Dynamic Workload Distribution Algorithm Based on Software‑Defined SCADA Systems}
+
+%\title{A Dynamic Workload Distribution Algorithm Based on SD‑SCADA for Ultra‑Low‑Latency Control of Physical AI}
+
+\author{\IEEEauthorblockN{Love Allen Chijioke Ahakonye\orcidlink{0000-0003-2840-1693}, Collins Izuchukwu Okfaor\orcidlink{0009-0004-4658-0001}, Dong-Seong Kim, \orcidlink{0000-0002-2977-5964}, \textit{Senior Member, IEEE}}
+
+\thanks{Manuscript received (Month) (Day), 2026; revised (Month) (Day), 2026; accepted (Month) (Day), 2026.}%
+
+\thanks {This work was partly supported by Innovative Human Resource Development for Local Intellectualization program through the Institute of Information \& Communications Technology Planning \& Evaluation (IITP) grant funded by the Korean government (MSIT) (IITP-2026-RS-2020-II201612, 40\%), by the Priority Research Centers Program through the National Research Foundation of Korea (NRF) funded by the Ministry of Education, Science and Technology (2018R1A6A1A03024003, 30\%), and by the IITP (Institute of Information \& Communications Technology Planning \& Evaluation)-ITRC (Information Technology Research Center) grant funded by the Korea government (Ministry of Science and ICT)(IITP-2025-RS-2024-00438430 30\%).}
+
+\thanks {(Corresponding author: Dong-Seong Kim.) }
+
+\thanks {Love Allen Chijioke Ahakonye is with the ICT Convergence Research Center, Kumoh National Institute of Technology, Gumi 39177, South Korea (e-mail:loveahakonye@kumoh.ac.kr).}
+\thanks {Collins Izuchukwu Okafor is with the Department of IT Convergence Engineering, Kumoh National Institute of Technology, Gumi 39177, South Korea (e-mail: collinsokafor@kumoh.ac.kr).} 
+\thanks {Dong-Seong Kim is with the Department of IT Convergence Engineering, and NSLab Co., Ltd., Kumoh National Institute of Technology, Gumi 39177, South Korea (e-mail: dskim@kumoh.ac.kr).}
+
+
+\markboth{IEEE Internet of Things, ~Vol.~00, No.~00, Month~2026}{L.A.C Ahakonye \MakeLowercase{\textit{et al.}}: A Dynamic Workload Distribution Algorithm}
+}
+\maketitle
+
+\begin{abstract}
+Modern Supervisory Control and Data Acquisition (SCADA) systems operate in distributed, latency-critical edge-cloud environments where static scheduling fails to meet real-time and resilience demands. Although software-defined SCADA (SD-SCADA) enables programmable network control, existing approaches largely overlook dynamic distribution of compute workloads under hard real-time constraints. This paper proposes a dynamic workload distribution algorithm (DWDA) for SD-SCADA that unifies network-aware orchestration with predictive compute scheduling. The proposed framework integrates seven coordinated stages: Long short-term memory (LSTM)-based workload prediction, topology-aware graph partitioning, constraint-driven candidate filtering, non-dominated sorting genetic algorithm II (NSGA-II) multi-objective optimization, knee-point solution selection, hysteresis-based task migration, and proportional integral derivative feedback control, with an optional reinforcement learning enhancement for adaptive objective tuning. Extensive discrete-event simulations across heterogeneous Physical-AI workloads, including robotic control, smart grid coordination, autonomous mobile robotics, and mixed cyber-physical systems, demonstrate substantial performance gains over seven state-of-the-art schedulers. DWDA achieves a mean end-to-end latency of $351.1\,\mu s$ and a P99 latency of $745.2\,\mu s$, representing $36$-$81.5\%$ improvement over baselines, while reducing deadline miss ratio to $0.65\%$, lowering energy consumption by $10$-$48\%$, and sustaining near-linear scheduling scalability with complexity of approximately $O(N^{1.09})$. Ablation and cross-scenario analyses confirm the importance of predictive scheduling and dynamic partitioning for maintaining deterministic ultra-low-latency performance. These results establish DWDA as a practical foundation for next-generation software-defined industrial control systems.
+% Modern Supervisory control and data acquisition (SCADA) systems operate across distributed edge-to-cloud infrastructures where static scheduling and reactive orchestration struggle to satisfy hard real-time, scalability, and energy constraints. This study presents a dynamic workload distribution algorithm (DWDA) for software-defined SCADA that integrates long short-term memory (LSTM)-based load prediction, topology-aware graph partitioning, NSGA-II multi-objective scheduling, hysteresis-based migration, PID feedback control, and optional reinforcement learning for adaptive optimization. Extensive simulation across diverse Physical-AI workloads shows that DWDA achieves 351.1~$\mu$s mean latency and 745.2~$\mu$s P99 latency, improving latency by 36--81.5\% over state-of-the-art baselines, reducing deadline misses to 0.65\%, lowering energy consumption by 10-48\%, and maintaining near-linear scalability ($O(N^{1.09})$). These results demonstrate a practical framework for deterministic, energy-efficient next-generation industrial control.
+\end{abstract}
+
+
+ \begin{IEEEkeywords}
+AlgorSCADA, DDS, 
+ \end{IEEEkeywords}
+
+
+\section{Introduction}
+\label{int}
+\IEEEPARstart{S}{upervisory} Control and Data Acquisition (SCADA) systems underpin critical infrastructures such as power grids, water networks, oil and gas pipelines, and smart manufacturing~\cite{computers13040097}. Conventional SCADA architectures, built around hardware-centric master stations, static controller assignments, device-specific configuration, and manual lifecycle management, provide robustness in stable environments but suffer from limited scalability, inflexible reconfiguration, high operational cost, and vulnerability to workload imbalance and single points of failure~\cite{TII, Ghosh}. These limitations are increasingly exposed by geographically distributed assets, renewable integration, edge intelligence, bursty telemetry, and stringent latency, availability, and cybersecurity requirements~\cite{ali2023security, AHAKONYE2023100676}.
+
+These challenges have accelerated the transition to software-defined SCADA (SD-SCADA), in which control policies, orchestration, and lifecycle management are abstracted into programmable software planes aligned with cloud-native and DevOps practices~\cite{s24010155}. Enabled by software-defined networking (SDN), time-sensitive networking (TSN), and real-time middleware such as the data distribution service (DDS), SD-SCADA supports deterministic communication, centralized QoS enforcement, and runtime policy adaptation for time-critical industrial workloads~\cite{s24010155, enemosah2024scada}. However, existing research largely focuses on communication control, traffic engineering, and fault recovery, while computational workload distribution across distributed controllers, edge nodes, and field devices remains predominantly static or heuristic-driven~\cite{LoveAccess, JCN}.
+
+In dynamic operating conditions, such as equipment failures, cyber incidents, or sudden surges in sensor data, static workload allocation causes controller overload, increased latency, packet loss, and degraded control stability~\cite{Kim}, while edge resources remain underutilized. Moreover, reactive autoscaling approaches designed for IT environments often fail to satisfy sub-millisecond operational technology constraints~\cite{Zhai} due to delayed adaptation and oscillatory behavior under resource-constrained edge conditions~\cite{electronics14163333}.
+
+To address this gap, this paper proposes a dynamic workload distribution algorithm (DWDA) for SD-SCADA that unifies network-aware orchestration with computational task management. The framework integrates predictive load estimation, topology-aware graph partitioning, multi-objective scheduling with deadline and energy constraints, migration hysteresis, and closed-loop feedback control. Designed for heterogeneous edge-to-cloud industrial environments, DWDA dynamically redistributes tasks based on controller utilization, network latency, bandwidth availability, and task criticality, enabling sub-millisecond real-time performance, improved deadline compliance, balanced resource utilization, and alignment with contemporary OT security standards.
+
+% \IEEEPARstart{I}{ndustrial} and utility operators increasingly depend on geographically distributed assets that must be monitored and controlled under stringent latency, availability, and cybersecurity requirements. Traditional SCADA engineering, characterized by device‑centric configuration, manual change management, and site‑by‑site integration, struggles to scale across heterogeneous fleets and evolving data/control needs. These pressures have accelerated a shift toward software‑defined SCADA (SD‑SCADA): a paradigm that externalizes control policies and lifecycle automation into programmable software planes spanning compute, storage, and networking, thus aligning SCADA operations with cloud‑native and DevOps practices. Recent industry perspectives emphasize continuous operation during upgrades and architectures capable of scaling to large signal counts with reduced server footprints—both emblematic of software‑defined approaches.
+
+% At the network layer, SDN and Time‑Sensitive Networking (TSN) offer deterministic transport and centrally orchestrated QoS, enabling bounded latency and low jitter for time‑critical control flows. The SD‑TSN trend—i.e., combining centralized SDN control with TSN’s time‑aware shaping—has been validated in cross‑domain prototypes that bound queuing delays and deliver low delay variation across mixed TSN/non‑TSN segments, while reviews of the evolving TSN standard family (e.g., 802.1AS, Qbv) consolidate best practices for industrial convergence.  Beyond transport, Data Distribution Service (DDS) is gaining traction as a real‑time data‑centric middleware in OT/robotics; its fine‑grained QoS (reliability, history, deadlines, resource limits) enables policy‑driven runtime tuning, an attractive property for software‑defined control planes that must juggle non‑uniform topic criticalities and bandwidth constraints. Surveys and portals consolidate the DDS QoS landscape and report on implementation‑level performance variability across stacks. [mdpi.com], [arxiv.org] [omg.org], [arxiv.org]
+
+% Meanwhile, workload characteristics at the edge are more dynamic and bursty than in centralized cloud data centers. Reactive autoscaling mechanisms widely used in IT—e.g., Kubernetes HPA—operate on periodic control loops and generic metrics, often reacting too late for sub‑millisecond control SLOs and causing oscillations under resource‑constrained edge conditions. Recent engineering accounts and empirical studies call for proactive prediction‑guided scaling and multi‑signal autoscaling policies to preserve tail‑latency budgets in edge/IIoT deployments. [kubernetes.io], [infoq.com]
+
+% This paper addresses these gaps by proposing an SD‑SCADA dynamic workload distribution algorithm that integrates (i) predictive load estimation, (ii) topology‑aware graph partitioning, and (iii) multi‑objective scheduling with deadline guarantees and energy awareness, complemented by migration hysteresis and feedback control. It demonstrates sub‑millisecond P99 latency, significant deadline‑miss reductions, and near‑linear decision‑time scalability across diverse Physical‑AI control scenarios, while remaining compliant with current OT security guidance (NIST SP800‑82r3) and aligned with IEC 62443 programmatic security controls. [csrc.nist.gov], [webstore.iec.ch]
+
+% Aimed at designing and validating a software‑defined dynamic workload distribution algorithm for SCADA/OT environments that maintains hard real‑time constraints and energy efficiency under dynamic load, heterogeneous resources, and variable network conditions typical of edge‑to‑cloud industrial systems. 
+
+This study makes the following contributions:
+
+\begin{itemize}
+
+\item \textbf{Integrated seven-stage scheduling pipeline for SD-SCADA.}
+We propose a Dynamic Workload Distribution Algorithm (DWDA), the first unified scheduling framework for software-defined SCADA that integrates: (i) LSTM-based workload prediction, (ii) METIS-inspired topology-aware graph partitioning, (iii) constraint-based candidate pruning, (iv) NSGA-II multi-objective optimization of latency, energy, load balance, and migration cost, (v) knee-point solution selection, (vi) hysteresis-based migration control, and (vii) PID feedback control. The framework jointly addresses determinism, energy efficiency, load balancing, and migration stability.
+
+\item \textbf{End-to-end latency modeling for deterministic OT workloads.}
+We develop a six-component additive latency model spanning sensing, communication, queueing, execution, and actuation, incorporating Markovian-arrival/General-service-time/Single-server (M/G/1) queueing and Dynamic Voltage and Frequency Scaling (DVFS)-aware execution scaling to support deadline-aware placement for heterogeneous Physical AI workloads.
+
+\item \textbf{Predictive workload forecasting.}
+We integrate a sliding-window LSTM predictor for CPU, memory, network, and disk utilization, with an exponential moving average (EMA) fallback to bound forecasting overhead to 500~$\mu$s or less, enabling proactive workload redistribution.
+
+\item \textbf{Determinism-aware network integration.}
+By aligning task placement with METIS-based graph partitions, DWDA localizes DDS/SD-TSN traffic, reduces cross-partition communication, and preserves bounded latency and jitter without modifying network control-plane logic.
+
+\item \textbf{Comprehensive multi-scenario evaluation.}
+Using SimPy-based discrete-event simulation across robotic arm, smart grid, AMR fleet, and mixed cyber-physical workloads, DWDA achieves 351.1~$\mu$s mean latency, 745.2~$\mu$s P99 latency, 0.65\% deadline miss ratio, 161.7 tasks/s throughput, 1.05~mJ/task energy, and near-linear scalability to 500 nodes, significantly outperforming seven baselines.
+
+\item \textbf{Ablation validation and standards-aligned deployment.}
+Systematic removal of each pipeline stage quantifies individual contributions, showing dynamic partitioning delivers the largest latency improvement, LSTM prediction provides the greatest deadline benefit, and migration control with PID feedback further enhances stability and load balance. The architecture is aligned with NIST SP~800-82r3 and IEC~62443-2-1:2024, establishing DWDA as a deployable foundation for secure, standards-compliant software-defined industrial control systems.
+
+\end{itemize}
+
+\section{Related Work}
+\label{rel}
+Dynamic workload scheduling for latency-critical cyber-physical systems has been extensively studied across software-defined operational technology (OT), edge-cloud orchestration, graph-based scheduling, programmable networking, security-aware resource management, and real-time embedded control~\cite{Kouloumpris, electronics11152464, ma2024dynamic}. Although these studies advance adaptive scheduling, communication optimization, and cyber-resilient control, they remain largely fragmented, lacking a unified framework that jointly integrates deterministic networking, predictive workload forecasting, topology-aware partitioning, multi-objective optimization, and standards-compliant security for software-defined SCADA environments.
+
+\subsection{Software-Defined SCADA and OT Convergence}
+Industrial control architectures are increasingly evolving from monolithic SCADA deployments toward cloud-integrated, software-defined OT infrastructures that support scalability, remote operation, lifecycle automation, and Industry~4.0 interoperability~\cite{TII, electronics11152464}. At the communication layer, TSN provides synchronized timing, bounded latency, and lossless deterministic transport, while SDN enables centralized policy enforcement and dynamic multi-domain orchestration. Recent SD-TSN prototypes demonstrate bounded queuing delay and low-jitter cross-domain communication, establishing SD-TSN as a practical foundation for next-generation industrial control systems~\cite{Xiaodong, Zunino}.
+
+\subsection{Dynamic Workload Distribution at the Edge}
+Dynamic workload orchestration in edge environments has traditionally relied on reactive autoscaling based on periodic resource monitoring~\cite{electronics14163333}. While effective in cloud settings, such mechanisms often exhibit delayed adaptation, oscillatory scaling, and tail-latency violations under bursty edge workloads. Recent studies, therefore, advocate proactive scaling using workload prediction and multi-signal decision policies to preserve latency guarantees and reduce resource thrashing~\cite{zhu2023proactive, gupta2025}. In parallel, LSTM-based workload forecasting has shown significant reductions in task offloading delay and improved placement accuracy in IIoT and edge-cloud systems, motivating predictive scheduling in industrial deployments~\cite{electronics14163333}.
+
+\subsection{Graph Partitioning and Multi-Objective Scheduling}
+
+Communication locality remains a key determinant of latency and scalability in distributed real-time systems~\cite{systems13080659}. Multilevel graph partitioning, particularly METIS, remains widely adopted for minimizing edge cuts while balancing workloads across distributed infrastructures~\cite{Wang}. For scheduling under competing objectives, NSGA-II and its variants have demonstrated robust Pareto convergence in fog computing, manufacturing, and edge orchestration~\cite{sanders2023distributed}. Recent studies further combine reinforcement learning with evolutionary optimization to adapt objective weighting for latency, energy, and resource balance in dynamic environments~\cite{Huang, jayanetti2024}.
+
+\subsection{Programmable Data Planes for OT Fabrics}
+
+Programmable data planes are emerging as critical enablers of software-defined OT infrastructures~\cite{electronics13071246, Zhang}. P4Runtime provides a vendor-neutral control interface for centralized rule deployment, per-flow policy enforcement, and fine-grained packet processing across heterogeneous switching fabrics~\cite{Larsen}. In industrial environments, programmable forwarding enables deterministic traffic isolation, per-flow scheduling, and QoS enforcement consistent with SD-TSN operational requirements~\cite{Xue}.
+
+\subsection{Security Standards and OT Best Practices}
+
+The secure deployment of software-defined industrial infrastructure increasingly follows established OT cybersecurity frameworks. NIST SP~800-82r3 extends traditional ICS guidance to broader OT environments, emphasizing segmentation, least-privilege access, continuous monitoring, secure remote access, and controlled change management~\cite{stouffer2023guide}. Similarly, IEC~62443-2-1:2024 updates lifecycle security requirements, maturity models, and migration strategies for heterogeneous industrial assets~\cite{Schachinger}. These standards provide the architectural and threat-modeling foundation for secure software-defined SCADA deployment~\cite{s25030728}.
+
+\subsection{Security-Aware Scheduling in Industrial Control Systems}
+
+Security-aware scheduling has gained increasing attention in industrial control, where cyber disruptions directly affect operational safety and control performance~\cite{Meng}. Existing frameworks integrate workflow-level security models with distributed optimization techniques such as particle swarm optimization to jointly address scheduling efficiency and security in edge-cloud industrial deployments~\cite{Meng, Xue, ZHENG2026103697}. However, these approaches do not explicitly incorporate deterministic transport, topology-aware communication locality, predictive latency management, or hard real-time deadline enforcement.
+
+\subsection{AI-Augmented Scheduling in Edge-Cloud Systems}
+
+Recent studies highlight the limitations of best-effort orchestration frameworks in safety-critical OT environments~\cite{Tuli}. Attack-aware schedulers have been proposed to mitigate timing inference attacks while preserving schedulability~\cite{sain2026}, while timing-synchronization attacks in deterministic Ethernet fabrics have been shown to degrade control determinism despite appearing as nominal jitter~\cite{karami2026securing}. Experimental studies in flight control and avionics further demonstrate sub-$10~\mu$s jitter and bounded latency under time-triggered scheduling~\cite{Kyriakakis, HOTESCU}. Collectively, these works reinforce the importance of temporal isolation, bounded jitter, and attack resilience in dependable OT scheduling.
+
+\subsection{Real-Time Scheduling for Embedded Robotic Systems}
+
+RED demonstrates that environment-aware real-time scheduling significantly improves response time, deadline satisfaction, and execution quality in resource-constrained robotic platforms~\cite{LiRED}. Subsequent studies extend these ideas to IIoT and distributed edge systems through graph neural network-based scheduling, topology-aware task offloading, and energy-aware production scheduling~\cite{GNN, li2026energyaware}. Software-defined orchestration platforms further expand these capabilities by centralizing policy-driven control of networking, cybersecurity, and operational resources, extending robotic scheduling concepts to industrial-scale distributed control.
+
+\subsection{Research Gap and Positioning of This Work}
+Prior work has independently advanced deterministic networking, predictive edge orchestration, topology-aware scheduling, programmable forwarding, cyber-resilient task allocation, and real-time deadline management~\cite{electronics13071246, GNN, Wang}. However, existing solutions remain domain-specific and do not jointly address the coupled requirements of software-defined SCADA systems: deterministic end-to-end transport over SDN/TSN fabrics, predictive workload redistribution across heterogeneous edge-cloud resources, communication-locality-aware placement, simultaneous optimization of latency, energy, load balance, and migration cost, and compliance with OT cybersecurity frameworks such as NIST SP~800-82r3 and IEC~62443~\cite{stouffer2023guide}. 
+
+To bridge this gap, this work proposes the dynamic workload distribution algorithm (DWDA), a unified software-defined scheduling framework that integrates LSTM-based workload forecasting, METIS-inspired graph partitioning, NSGA-II multi-objective optimization, hysteresis-aware migration, and closed-loop feedback control. Unlike prior approaches that optimize isolated scheduling dimensions, DWDA jointly couples deterministic networking, predictive orchestration, topology-aware optimization, and standards-aligned security for latency-critical industrial control. Experimental results demonstrate sub-millisecond P99 latency, near-zero deadline misses under nominal load, 10--48\% energy savings, and near-linear scalability across heterogeneous Physical-AI workloads, establishing DWDA as a practical foundation for next-generation deterministic software-defined SCADA systems.
+
+
+% \section{Related Work}
+% \label{rel}
+% Dynamic workload scheduling for latency-critical cyber-physical systems has been widely studied across industrial control, edge computing, and autonomous robotics, spanning software-defined OT convergence, edge orchestration, graph-based scheduling, programmable data planes, security-aware scheduling, AI-driven optimization, and real-time embedded systems~\cite{Kouloumpris, electronics11152464, ma2024dynamic}. Despite these advances, existing approaches do not jointly combine deterministic networking, predictive workload forecasting, topology-aware partitioning, multi-objective optimization, and standards-compliant security within software-defined SCADA environments.
+
+% \subsection{Software-Defined SCADA and OT Convergence} 
+% Market and technology trends indicate a transition from monolithic SCADA to cloud-integrated~\cite{TII}, software-defined architectures that support scalability, remote operation, lifecycle automation, and Industry~4.0 interoperability~\cite{electronics11152464}. This evolution is driven by IIoT, edge analytics, and distributed intelligence in critical infrastructure. At the network layer, TSN provides deterministic IT/OT convergence with synchronized timing, bounded latency, and zero-congestion packet loss~\cite{Zunino}, while SDN enables centralized orchestration, policy-driven flow control, and dynamic multi-domain reconfiguration. Recent SD-TSN prototypes have experimentally confirmed deterministic cross-domain communication with low jitter and bounded queuing delay, validating SD-TSN as a practical foundation for next-generation SCADA systems~\cite{Xiaodong, Zunino}.
+
+% \subsection{Dynamic Workload Distribution at the Edge} 
+% Dynamic workload orchestration in edge environments has traditionally relied on reactive autoscaling mechanisms, which periodically sample CPU, memory, or custom metrics~\cite{electronics14163333}. While effective in conventional cloud environments, these mechanisms often underperform in resource-constrained, bursty edge deployments due to delayed adaptation, oscillatory scaling behavior, and tail-latency violations. Recent engineering studies advocate proactive autoscaling based on workload prediction~\cite{zhu2023proactive} and multi-signal decision-making policies to preserve service-level latency objectives and avoid resource thrashing~\cite{gupta2025}. In parallel, LSTM-based workload forecasting has demonstrated significant reductions in task offloading delay and improved placement accuracy in IIoT and edge-cloud systems~\cite{electronics14163333}, motivating the adoption of LSTM-based predictive scheduling in Stage~1 of the proposed framework.
+
+% \subsection{Graph Partitioning and Multi-Objective Scheduling} Communication locality is essential in distributed real-time systems, as cross-node traffic directly degrades latency and scalability~\cite{systems13080659}. Multilevel graph partitioning, particularly METIS with its coarsen-and-refine workflow, remains a standard for minimizing edge cuts and balancing workloads in distributed systems, with proven scalability across high-performance computing and scheduling applications~\cite{Wang}. For multi-objective scheduling, NSGA-II and its variants are widely adopted in fog computing, edge orchestration, and manufacturing optimization for robust Pareto convergence and solution diversity~\cite{sanders2023distributed}. Recent work further integrates reinforcement learning with NSGA-II to adapt objective weights and jointly optimize latency, energy, and resource balance, motivating its use in Stage~4 and optional RL-guided adaptation~\cite{Huang, jayanetti2024}.
+
+% \subsection{Programmable Data Planes for OT Fabrics} 
+% Initiatives demonstrate the feasibility of deploying programmable forwarding pipelines in production environments~\cite{electronics13071246}. Programmable data planes are increasingly recognized as key enablers of software-defined operational technology infrastructures~\cite{Zhang}. P4Runtime has emerged as a vendor-neutral control-plane API for programmable switches and heterogeneous routing fabrics, enabling centralized rule installation, per-flow policy enforcement, and fine-grained packet-processing customization~\cite{Larsen}. In industrial contexts, programmable data planes offer a practical mechanism for implementing per-flow scheduling, traffic isolation, and deterministic forwarding policies consistent with SD-TSN requirements and operational technology quality-of-service constraints~\cite{Xue}.
+
+% \subsection{Security Standards and OT Best Practices} 
+% Securing software-defined operational technology infrastructures requires alignment with evolving cybersecurity standards and lifecycle management frameworks~\cite{s25030728}. NIST SP~800-82 Revision~3 extends traditional Industrial Control System guidance to broader operational technology environments, emphasizing network segmentation, least-privilege access, continuous monitoring, secure remote access, and controlled change management~\cite{stouffer2023guide}. Complementing this, IEC~62443-2-1:2024 updates asset-owner security program requirements, introducing revised maturity models, lifecycle processes, and migration strategies for legacy industrial assets~\cite{Schachinger}. These frameworks provide practical guidance for deploying software-defined SCADA systems spanning decades-old field equipment, heterogeneous communication infrastructures, and evolving cyber threats. The architecture, threat assumptions, and evaluation methodology of this work align with these standards.
+
+% \subsection{Security-Aware Scheduling in Industrial Control Systems} Security-aware scheduling is an important requirement in industrial control systems (ICS), where cyber threats can directly affect operational safety and control performance~\cite{Meng}. Studies on a security-aware dynamic scheduling framework for cloud-based industrial applications that simultaneously considers scheduling efficiency and security performance~\cite{Meng, Xue, ZHENG2026103697}. The framework employs distributed particle swarm optimization over a dynamic workflow model deployed in a two-tier edge-cloud architecture. By incorporating a three-level security model, the approach addresses latency-sensitive resource allocation in industrial environments. However, the method does not explicitly model network topology, communication locality, latency prediction, deterministic transport, or hard real-time deadline enforcement, and no detailed evaluation of tail latency, scalability, or energy efficiency is reported.
+
+% \subsection{AI-Augmented Scheduling in Edge-Cloud Systems}
+% Recent studies have exposed key limitations of best-effort frameworks, such as MCDS, in safety-critical OT environments~\cite{Tuli}. Sain et al.~\cite{sain2026} integrate attack-aware scheduling with real-time and control constraints to mitigate timing inference attacks while preserving schedulability. Karami et al.~\cite{karami2026securing} show that clock-synchronization attacks in TTEthernet networks can appear as normal jitter while degrading determinism, motivating the detection of timing anomalies. Empirical results from Kyriakakis et al.~\cite{Kyriakakis} demonstrate sub-10 $\mu$s jitter in distributed flight control, validating deterministic time-triggered execution. Similarly, Hotescu et al.~\cite{HOTESCU} show that time-triggered scheduling in asynchronous AFDX networks can guarantee bounded latency and jitter for mixed-critical traffic. Collectively, these works align with Time-Triggered Architecture principles of cyclic execution and temporal isolation, highlighting MCDS’s lack of timing-attack resilience, bounded-jitter guarantees, and criticality-aware scheduling for dependable OT operation.
+
+% \subsection{Real-Time Scheduling for Embedded Robotic Systems} 
+% Real-Time Systems RED demonstrates that environment-aware real-time scheduling significantly improves response time, deadline satisfaction, and execution quality in resource-constrained robotic systems, but its design remains focused on localized edge robotics rather than distributed industrial control~\cite{LiRED}. Recent work extends these capabilities to industrial Internet of Things (IIoT) environments by leveraging graph neural network–based multi-agent scheduling across geographically distributed edge nodes, enabling topology-aware task offloading and service orchestration~\cite{GNN}. Parallel studies address RED’s lack of energy awareness by integrating production scheduling with maintenance planning, energy pricing, and flexible factory rescheduling. At the infrastructure layer, software-defined orchestration platforms further expand this paradigm by enabling centralized, policy-driven management of networking, cybersecurity, and operational technology resources~\cite{li2026energyaware}. Together, these works extend RED from decentralized robotic scheduling toward topology-aware, energy-optimized, and software-defined industrial control.
+
+
+% \subsection{Research Gap and Positioning of This Work} Collectively, prior studies demonstrate the benefits of adaptive scheduling, AI-driven optimization, and deadline-aware task management in industrial and edge environments. Security-aware industrial schedulers focus primarily on workflow protection, AI-driven edge schedulers emphasize energy and cost efficiency, and robotic schedulers prioritize deadline compliance under dynamic environmental conditions. However, existing approaches do not jointly address the unique requirements of software-defined SCADA systems, namely: (i) deterministic end-to-end communication across SDN/TSN-enabled networks, (ii) predictive workload redistribution across heterogeneous edge-to-cloud resources, (iii) topology-aware communication localization, (iv) simultaneous optimization of latency, energy, load balance, and migration cost, and (v) compliance with operational technology security frameworks such as NIST SP~800-82r3 and IEC~62443.To address these limitations, this work proposes a Dynamic Workload Distribution Algorithm (DWDA) for software-defined SCADA environments. Unlike prior approaches, DWDA integrates LSTM-based load forecasting, METIS-inspired graph partitioning, NSGA-II multi-objective optimization, hysteresis-aware migration, and closed-loop feedback control within a unified software-defined orchestration framework. Experimental results demonstrate sub-millisecond P99 latency, near-zero deadline misses under nominal load, 10--48\% energy savings, and near-linear scalability across heterogeneous Physical-AI workloads, establishing DWDA as a practical foundation for next-generation deterministic industrial control systems.
+
+
+
+% \subsection{Software‑Defined SCADA and OT Convergence}
+% Market and technology analyses consistently report a shift toward cloud‑integrated, software‑defined SCADA platforms emphasizing scalability, remote operation, and lifecycle automation. These trends dovetail with Industry 4.0 patterns and the adoption of IIoT/edge analytics in critical infrastructure.  Within the plant network, TSN is recognized as the standards‑based path to converged IT/OT networks with bounded latency, zero congestion loss, and synchronized time, while SDN brings coordination and policy to multi‑domain deployments; recent prototypes confirm SD‑TSN feasibility for cross‑domain determinism. [technavio.com], [marketsand...arkets.com] [ieee802.org], [mdpi.com]
+
+% \subsection{Deterministic Communications and DDS QoS}
+% TSN surveys and industry notes consolidate the state of IEEE 802.1 profiles (e.g., 802.1AS, Qbv, Qci), highlighting configuration management and interoperability challenges in brown‑field environments. In middleware, DDS exposes rich, standardized QoS knobs that are increasingly leveraged in robotics and real‑time OT to prioritize safety‑critical topics and bound resource usage; empirical and survey work documents performance trade‑offs and variability across implementations. [arxiv.org] [omg.org], [arxiv.org]
+
+% \subsection{Dynamic Workload Distribution at the Edge}
+% Classic reactive autoscaling (e.g., Kubernetes HPA) operates on periodic sampling of CPU/memory or custom metrics and often underperforms in resource‑constrained, bursty edge settings due to delayed reactions and oscillations. Engineering guidance and recent studies advocate proactive autoscaling—using prediction and multi‑signal policies—to preserve tail‑latency SLOs and to prevent thrashing.  In parallel, LSTM‑based demand forecasting has been shown to reduce offloading delays and improve decision quality for IIoT task placement, justifying our adoption of LSTM in Stage‑1. [kubernetes.io], [infoq.com] [mdpi.com], [link.springer.com]
+
+% \subsection{Graph Partitioning and Multi‑Objective Scheduling}
+% To localize communication and reduce cross‑partition flows, multilevel METIS partitioning (coarsen‑partition‑refine) remains a de‑facto method in distributed systems and CAE workflows, with mature tooling and documentation.  For multi‑objective optimization of latency, energy, and balance, NSGA‑II and its derivatives are widely adopted across fog/edge scheduling and manufacturing job‑shop variants, consistently producing diverse Pareto fronts and strong convergence. Recent work introduces reinforcement‑weighted NSGA‑II and hierarchical cloud–fog NSGA‑II to jointly minimize delay and energy—supporting our use of NSGA‑II in Stage‑4 and the optional RL‑guided weight tuning. [karypis.github.io], [conservancy.umn.edu] [onlinelibr....wiley.com], [mdpi.com]
+
+% \subsection{Programmable Data Planes for OT Fabrics}
+% P4Runtime has emerged as a vendor‑neutral control‑plane API for programmable switches and mixed routing fabrics (e.g., ONF PINS), enabling centralized policy injection and fine‑grained pipeline control—useful for installing per‑flow schedules/filters consistent with SD‑TSN and OT QoS needs. [p4.org], [opennetworking.org]
+% 3.6 Security Standards and Best Practices
+% Securing operational technology is governed increasingly by NIST SP800‑82r3, which expands scope from ICS to general OT and provides architectures, control overlays, and alignment with the NIST CSF; it stresses segmentation, least privilege, monitoring, and safe change management. In parallel, IEC 62443‑2‑1:2024 revises asset‑owner security program requirements with updated maturity models and lifecycle accommodations for legacy systems—practical guidance for SD‑SCADA deployments spanning decades‑old assets. Our architecture and evaluation assumptions follow these frameworks. [csrc.nist.gov], [webstore.iec.ch]
+
+
+% References (selected, as cited inline)
+
+% Technavio SCADA market analysis (2024–2028); MarketsandMarkets trend report (2025). [technavio.com], [marketsand...arkets.com]
+% Zhang et al., TSN for Industrial Automation (updated 2024); Guo et al., Software‑Defined TSN (2024). [arxiv.org], [mdpi.com]
+% OMG DDS portal; Peeroo et al., Survey on DDS Implementations (2023). [omg.org], [arxiv.org]
+% Kubernetes HPA documentation; Ravi, Proactive Autoscaling for Edge (2026). [kubernetes.io], [infoq.com]
+% Tu et al., LSTM + DRL for Edge Offloading (2022); Udayakumar et al., Attention‑LSTM for Industrial Edge (2026). [mdpi.com], [link.springer.com]
+% Karypis \& Kumar, METIS manual/tech report. [karypis.github.io], [conservancy.umn.edu]
+% Raissouli et al., RWP‑NSGA‑II for Fog/IoT (2024); Lin et al., NSGA‑II Cloud–Fog Smart Manufacturing (2025). [onlinelibr....wiley.com], [mdpi.com]
+% P4Runtime specification and ONF PINS. [p4.org], [opennetworking.org]
+% NIST SP 800‑82r3 (2023, updates 2024); IEC 62443‑2‑1:2024. [csrc.nist.gov], [webstore.iec.ch]
+% Attached article (DD.pdf): methodology, pipeline, and complete evaluation results. [DD | PDF]
+
+
+%% ============================================================
+%% SECTION: SD-SCADA DYNAMIC WORKLOAD DISTRIBUTION ALGORITHM
+%% ============================================================
+\section{SD-SCADA Dynamic Workload Distribution Algorithm}
+\label{sec:algorithm}
+This section presents the proposed SD-SCADA dynamic workload distribution algorithm for ultra-low-latency scheduling of Physical~AI control tasks. The algorithm is structured as a seven-stage pipeline that jointly optimizes end-to-end latency, energy consumption, load balance, and migration cost while enforcing hard real-time deadline constraints, as shown in Figure~\ref{sys}.
+\begin{figure*}[!t]
+    \centering
+    \includegraphics[width=.88\textwidth]{Images/SD-SCADA.png}
+    \caption{SD-SCADA System Architecture}
+    \label{sys}
+\end{figure*}
+
+\subsection{System Architecture}
+\label{subsec:architecture}
+The SD-SCADA architecture decouples the control plane from the data plane following software-defined networking (SDN) principles. The system is organized into four layers:
+\begin{itemize}
+\item \textbf{Application Layer:} Hosts user-facing services including the HMI, historian database, and analytics engine. Applications interact with the control layer exclusively through a northbound REST/gRPC API.
+\item \textbf{Control Layer:} Contains the logically centralized SD-SCADA controller that maintains a global state database and executes the seven-stage scheduling pipeline. The controller manages topology, enforces QoS policies, and installs flow rules on SDN switches.
+\item \textbf{Data Layer:} Consists of distributed edge compute nodes that aggregate telemetry from field devices, execute assigned SCADA control tasks (e.g., PID loops, interlock logic), and report resource utilization to the controller.
+\item \textbf{Network Layer:} Provides programmable, deterministic connectivity through SDN switches (Open vSwitch or P4-programmable) with Time-Sensitive Networking (TSN) extensions for bounded-latency control flows.
+\end{itemize}
+Communication between the controller and edge nodes uses mutual TLS (mTLS) over gRPC, while the controller programs SDN switches via OpenFlow~1.5 or P4Runtime. Edge nodes communicate with field devices (RTUs, PLCs, sensors, actuators) using Modbus TCP or DNP3.
+
+\subsection{Seven-Stage Scheduling Pipeline}
+\label{subsec:pipeline}
+
+The scheduling pipeline is invoked periodically (every $T_s = 5$~s) and processes a set of SCADA tasks $\mathcal{T} = \{t_1, \ldots, t_m\}$ to be assigned to edge compute resources $\mathcal{R} = \{r_1, \ldots, r_n\}$ over a topology graph $G = (V, E)$ subject to constraint set $\mathcal{C}$ (deadlines, safety zones, energy budgets). The pipeline produces a task-to-resource mapping $S: \mathcal{T} \rightarrow \mathcal{R}$. Algorithm~\ref{alg:dwda} illustrates the process workflow.
+\begin{algorithm}[t]
+\caption{DWDA Scheduling Pipeline}
+\label{alg:dwda}
+\SetKwInOut{Input}{Input}
+\SetKwInOut{Output}{Output}
+
+\Input{Topology graph $G=(V,E)$, task set $\mathcal{T}$, resource set $\mathcal{R}$, constraints $\mathcal{C}$, historical telemetry $\mathcal{H}$, previous schedule $S_{\mathrm{prev}}$}
+\Output{Updated schedule $S^{*}$}
+
+\BlankLine
+\tcc{Stage 1: Predictive workload estimation}
+$\hat{\mathbf{L}} \gets \textsc{LSTM-Forecast}(\mathcal{H})$\;
+
+\tcc{Stage 2: Communication-locality partitioning}
+$\mathcal{P} \gets \textsc{Graph-Partition}(G,\hat{\mathbf{L}})$\;
+
+\tcc{Stage 3: Constraint-aware candidate generation}
+$\Omega \gets \emptyset$\;
+\ForEach{$t_i \in \mathcal{T}$}{
+    $\Omega_i \gets \{r_j \in \mathcal{R} \mid \textsc{Feasible}(t_i,r_j,\mathcal{C},\mathcal{P})\}$\;
+    $\Omega \gets \Omega \cup \Omega_i$\;
+}
+
+\tcc{Stage 4: Multi-objective optimization}
+$\mathcal{F} \gets \textsc{NSGA-II}(\Omega,\,
+\{\mathrm{latency},\mathrm{energy},\mathrm{balance},\mathrm{migration}\})$\;
+
+\tcc{Stage 5: Policy-compliant schedule selection}
+$S \gets \textsc{Select-Best}(\mathcal{F},\mathcal{C})$\;
+
+\tcc{Stage 6: Hysteresis-aware migration control}
+$\Delta S \gets S \ominus S_{\mathrm{prev}}$\;
+\If{$\textsc{MigrationCost}(\Delta S) < \theta_{\mathrm{mig}}$}{
+    $S' \gets S$\;
+}
+\Else{
+    $S' \gets S_{\mathrm{prev}}$\;
+}
+
+\tcc{Stage 7: Closed-loop runtime adaptation}
+$\mathcal{M} \gets \textsc{Collect-Metrics}(S')$\;
+$\mathcal{H} \gets \mathcal{H} \cup \mathcal{M}$\;
+$S^{*} \gets \textsc{Feedback-Update}(S',\mathcal{M})$\;
+
+\Return{$S^{*}$}\;
+\end{algorithm}
+% \begin{algorithm}[t]
+% \caption{SD-SCADA Seven-Stage Scheduling Pipeline}\label{alg:pipeline}
+% \SetKwInOut{Input}{Input}
+% \SetKwInOut{Output}{Output}
+% \Input{Topology $G=(V,E)$, tasks $\mathcal{T}$, resources $\mathcal{R}$, constraints $\mathcal{C}$, previous assignment $S_{\mathrm{prev}}$}
+% \Output{Task-to-resource assignment $S_{\mathrm{final}}$}
+% $\mathbf{forecast} \gets \textsc{Stage-1-Predict}(\mathcal{T}, \mathcal{R}, \mathbf{history})$\;
+% $\mathbf{partitions} \gets \textsc{Stage-2-Partition}(G, \mathbf{forecast})$\;
+% $\mathbf{candidates} \gets \textsc{Stage-3-Filter}(\mathcal{T}, \mathcal{R}, \mathcal{C}, \mathbf{partitions})$\;
+% $\mathbf{pareto} \gets \textsc{Stage-4-Optimize}(\mathbf{candidates}, \mathcal{C})$\;
+% $S \gets \textsc{Stage-5-Select}(\mathbf{pareto}, \mathcal{C})$\;
+% $\mathbf{migrations} \gets \textsc{Stage-6-Migrate}(S, S_{\mathrm{prev}})$\;
+% $S_{\mathrm{final}} \gets \textsc{Stage-7-Feedback}(S, \mathbf{migrations})$\;
+% \Return $S_{\mathrm{final}}$
+% \end{algorithm}
+
+\subsection{Stage~1: LSTM-Based Load Prediction}
+\label{subsec:lstm}
+
+The first stage forecasts future resource demand using a trained Long Short-Term Memory (LSTM) network, enabling proactive scheduling decisions before demand peaks materialize. For each task $t \in \mathcal{T}$, a sliding window of the past $H$ time steps of utilization data is maintained as input features $\mathbf{X} \in \mathbb{R}^{H \times d}$, where $d$ represents the number of resource dimensions (CPU, memory, network~I/O, disk~I/O). The LSTM processes the input sequence through its gating mechanism. At each time step $\tau$, the hidden state $\mathbf{h}_\tau$ and cell state $\mathbf{c}_\tau$ are updated as Equation~\ref{eq:lstm}.
+\begin{equation}
+\begin{aligned}
+\mathbf{f}_\tau &= \sigma(\mathbf{W}_f [\mathbf{h}_{\tau-1}, \mathbf{x}_\tau] + \mathbf{b}_f), \\
+\mathbf{i}_\tau &= \sigma(\mathbf{W}_i [\mathbf{h}_{\tau-1}, \mathbf{x}_\tau] + \mathbf{b}_i), \\
+\tilde{\mathbf{c}}_\tau &= \tanh(\mathbf{W}_c [\mathbf{h}_{\tau-1}, \mathbf{x}_\tau] + \mathbf{b}_c), \\
+\mathbf{c}_\tau &= \mathbf{f}_\tau \odot \mathbf{c}_{\tau-1} + \mathbf{i}_\tau \odot \tilde{\mathbf{c}}_\tau, \\
+\mathbf{o}_\tau &= \sigma(\mathbf{W}_o [\mathbf{h}_{\tau-1}, \mathbf{x}_\tau] + \mathbf{b}_o), \\
+\mathbf{h}_\tau &= \mathbf{o}_\tau \odot \tanh(\mathbf{c}_\tau),
+\end{aligned}
+\label{eq:lstm}
+\end{equation}
+where $\sigma(\cdot)$ is the sigmoid function, $\odot$ denotes element-wise multiplication, and $\mathbf{W}_f, \mathbf{W}_i, \mathbf{W}_c, \mathbf{W}_o$ are learnable weight matrices for the forget, input, cell candidate, and output gates, respectively. The final hidden state $\mathbf{h}_H$ is passed through a linear decoder to produce predictions for the next $F$ scheduling horizons in Equation~\ref{eq:lstm_decode}.
+\begin{equation}
+\hat{\mathbf{y}} = \sigma(\mathbf{W}_{\mathrm{dec}} \cdot \mathbf{h}_H + \mathbf{b}_{\mathrm{dec}}) \in [0, 1]^{F \times d},
+\label{eq:lstm_decode}
+\end{equation}
+where the sigmoid activation ensures predictions remain within the normalized resource capacity range. An exponential moving average (EMA) fallback is employed when LSTM inference latency exceeds a configurable budget (default $500~\mu$s), ensuring the prediction stage never becomes a bottleneck.
+
+\subsection{Stage~2: METIS-Inspired Graph Partitioning}
+\label{subsec:partition}
+
+The second stage partitions the topology graph $G = (V, E)$ into $k = \lceil |V| / k_{\max} \rceil$ balanced subgraphs to localize communication and reduce cross-partition traffic. The partitioner follows a three-phase multilevel approach inspired by METIS~\cite{karypis1998fast}:
+
+\textbf{Phase~1 - Coarsening.} The graph is progressively coarsened through heavy-edge matching. At each level, vertices connected by the heaviest edges are contracted into super-vertices, reducing the graph size while preserving the communication structure in Equation~\ref{eq:coarsen}.
+\begin{equation}
+G^{(\ell+1)} = \textsc{Contract}(G^{(\ell)}, \textsc{HeavyEdgeMatch}(G^{(\ell)})),
+\label{eq:coarsen}
+\end{equation}
+where coarsening continues until $|V(G^{(\ell)})| \leq \theta_{\mathrm{coarsen}}$.
+
+\textbf{Phase~2 - Initial Partitioning.} On the coarsest graph $G^{(L)}$, a greedy bisection algorithm produces an initial $k$-way partition that approximately minimizes edge cut while maintaining balance in Equation~\ref{eq:balance}.
+\begin{equation}
+\textsc{Balance}(\Pi) = \frac{\max_j |V_j|}{\lceil |V| / k \rceil} \leq 1 + \epsilon_{\mathrm{bal}},
+\label{eq:balance}
+\end{equation}
+where $\Pi = \{V_1, \ldots, V_k\}$ is the partition and $\epsilon_{\mathrm{bal}}$ is the allowed imbalance tolerance.
+
+\textbf{Phase~3 - Refinement.} The partition is projected back through each coarsening level and refined using Kernighan-Lin (KL) boundary swaps. For each boundary vertex $v$, the swap gain is computed as in Equation~\ref{eq:kl_gain}.
+\begin{equation}
+\textsc{Gain}(v, p_{\mathrm{from}}, p_{\mathrm{to}}) = \sum_{u \in N(v) \cap V_{p_{\mathrm{to}}}} w(v,u) - \sum_{u \in N(v) \cap V_{p_{\mathrm{from}}}} w(v,u),
+\label{eq:kl_gain}
+\end{equation}
+where $w(v,u)$ is the edge weight (inverse latency or bandwidth). Refinement incorporates the predicted load from Stage~1, ensuring partitions remain balanced under anticipated future workloads.
+
+\subsection{Stage~3: Candidate Filtering}
+\label{subsec:filter}
+
+The third stage prunes the combinatorial search space by eliminating infeasible task-resource pairings before optimization. For each task $t \in \mathcal{T}$ and resource $r \in \mathcal{R}$, the pair $(t, r)$ is retained only if all hard constraints are satisfied in Equation~\ref{eq:constraints}.
+\begin{equation}
+\begin{aligned}
+r_{\mathrm{cpu}}^{\mathrm{avail}} &\geq t_{\mathrm{cpu}}^{\mathrm{demand}}, \\
+r_{\mathrm{mem}}^{\mathrm{avail}} &\geq t_{\mathrm{mem}}^{\mathrm{demand}}, \\
+\hat{L}(r, t_{\mathrm{src}}) &\leq t_{\mathrm{deadline}}, \\
+r_{\mathrm{node}} &\in t_{\mathrm{safety\_zone}} \quad \text{(if applicable)},
+\end{aligned}
+\label{eq:constraints}
+\end{equation}
+where $\hat{L}(\cdot)$ is the estimated end-to-end latency from Stage~1 predictions. Same-partition placement is treated as a soft preference. The filtering reduces the problem dimensionality from $O(m \times n)$ to a manageable candidate set, typically achieving $60$--$80\%$ reduction.
+
+\subsection{Stage~4: NSGA-II Multi-Objective Optimization}
+\label{subsec:nsga}
+
+The fourth stage finds Pareto-optimal scheduling solutions using the Non-dominated Sorting Genetic Algorithm~II (NSGA-II)~\cite{deb2002fast}. Four objectives are simultaneously minimized in Equation~\ref{eq:objectives}.
+\begin{equation}
+\begin{aligned}
+f_1(\mathbf{S}) &= \max_{t \in \mathcal{T}} \frac{L(S(t), t)}{t_{\mathrm{deadline}}} & \text{(worst-case latency ratio)}, \\
+f_2(\mathbf{S}) &= \sum_{r \in \mathcal{R}} P(r, \rho_r(\mathbf{S})) \cdot T_s & \text{(total energy)}, \\
+f_3(\mathbf{S}) &= \frac{\sigma(\{\rho_r(\mathbf{S})\}_{r \in \mathcal{R}})}{\bar{\rho}(\mathbf{S})} & \text{(load imbalance index)}, \\
+f_4(\mathbf{S}) &= \sum_{t \in \mathcal{T}} \mathbb{I}[S(t) \neq S_{\mathrm{prev}}(t)] & \text{(migration cost)},
+\end{aligned}
+\label{eq:objectives}
+\end{equation}
+where $L(\cdot)$ is the latency estimator, $P(\cdot)$ is the DVFS-aware power model, $\rho_r(\cdot)$ is the utilization of resource~$r$, $\sigma(\cdot)$ is the standard deviation, and $\bar{\rho}(\cdot)$ is the mean utilization.
+
+The evolutionary loop proceeds with population size $P = 100$ and $G_{\max} = 200$ generations. Each generation applies tournament selection, uniform crossover (probability $p_c = 0.9$), and mutation (probability $p_m = 1/m$), followed by feasibility repair to ensure all hard constraints from Equation~\ref{eq:constraints} are satisfied. Non-dominated sorting and the assignment of crowding distance ensure diversity across the Pareto front.
+
+\subsection{Stage~5: Solution Selection}
+\label{subsec:select}
+
+From the Pareto front, a single solution is selected using a knee-point method that identifies the solution with maximum distance to the hyperplane connecting the extreme points in Equation~\ref{eq:knee}.
+\begin{equation}
+S^* = \arg\max_{s \in \mathcal{P}} \mathrm{dist}(s, \mathcal{H}(\mathcal{P}_{\mathrm{extreme}})),
+\label{eq:knee}
+\end{equation}
+where $\mathcal{P}$ is the Pareto front and $\mathcal{H}(\cdot)$ is the hyperplane through extreme points. This selection naturally balances all objectives without requiring explicit weight specification. When operator preferences are available, a weighted-compromise method can be used in place of Equation~\ref{eq:weighted}.
+\begin{equation}
+S^* = \arg\min_{s \in \mathcal{P}} \sum_{i=1}^{4} w_i \cdot \hat{f}_i(s),
+\label{eq:weighted}
+\end{equation}
+where $\hat{f}_i$ denotes the normalized objective value and $w_i$ is the operator-specified weight.
+
+\subsection{Stage~6: Migration Decision with Hysteresis}
+\label{subsec:migration}
+
+The sixth stage determines which tasks should be migrated to their newly assigned resources. To prevent oscillatory behavior (thrashing), a hysteresis mechanism requires a minimum improvement threshold $\eta = 15\%$ before approving migration in Equation~\ref{eq:hysteresis}.
+\begin{equation}
+\textsc{Migrate}(t) = \begin{cases}
+\textsc{True} & \text{if } \frac{C_{\mathrm{old}}(t) - C_{\mathrm{new}}(t)}{C_{\mathrm{old}}(t)} > \eta \text{ and } t_{\mathrm{cool}} \text{ expired}, \\
+\textsc{False} & \text{otherwise},
+\end{cases}
+\label{eq:hysteresis}
+\end{equation}
+where $C(\cdot)$ combines latency and energy cost, and $t_{\mathrm{cool}} = 3 T_s$ is the cooldown period after a previous migration. The migration cost is estimated as the state transfer time in Equation~\ref{eq:mig_cost}.
+\begin{equation}
+C_{\mathrm{mig}}(t) = \frac{|s_t|}{B(r_{\mathrm{from}}, r_{\mathrm{to}})} \cdot \frac{1}{t_{\mathrm{deadline}}},
+\label{eq:mig_cost}
+\end{equation}
+where $|s_t|$ is the task checkpoint size and $B(\cdot)$ is the available bandwidth between source and destination. Concurrent migrations are capped at $M_{\max} = 5$ to bound transient disruption, with candidates prioritized by net benefit.
+
+\subsection{Stage~7: PID Feedback Control}
+\label{subsec:pid}
+
+The final stage applies a PID controller to fine-tune resource allocations based on observed deviations from target utilization. For each resource $r$, the control signal is Equation~\ref{eq:pid}.
+\begin{equation}
+u_r(t) = K_p \cdot e_r(t) + K_i \cdot \int_0^t e_r(\tau)\, d\tau + K_d \cdot \frac{de_r(t)}{dt},
+\label{eq:pid}
+\end{equation}
+where $e_r(t) = \rho_{\mathrm{target}} - \rho_r(t)$ is the utilization error with target $\rho_{\mathrm{target}} = 0.70$, and the PID gains $(K_p, K_i, K_d) = (0.5, 0.1, 0.05)$ are tuned via Ziegler-Nichols. Anti-windup clamping bounds the integral term to $[-I_{\max}, I_{\max}]$, and the control output adjusts the CPU frequency allocation in Equation~\ref{eq:dvfs}.
+\begin{equation}
+f_r^{\mathrm{cpu}} \gets \mathrm{clamp}\!\big(f_r^{\mathrm{cpu}} \cdot (1 + u_r(t)),\; f_{\min},\; f_{\max}\big).
+\label{eq:dvfs}
+\end{equation}
+After applying the feedback adjustments, approved migrations are initiated via live-state transfer, and updated flow rules are installed on SDN switches.
+
+\subsection{End-to-End Latency Model}
+\label{subsec:latency_model}
+
+The latency estimator decomposes end-to-end latency into six additive components, as shown in Equation~\ref{eq:latency_model}.
+\begin{equation}
+L_{\mathrm{e2e}}(t, r) = L_{\mathrm{sense}} + L_{\mathrm{net}}^{\uparrow} + L_{\mathrm{queue}} + L_{\mathrm{exec}} + L_{\mathrm{net}}^{\downarrow} + L_{\mathrm{actuate}},
+\label{eq:latency_model}
+\end{equation}
+where $L_{\mathrm{sense}}$ and $L_{\mathrm{actuate}}$ are field device latencies, $L_{\mathrm{net}}^{\uparrow}$ and $L_{\mathrm{net}}^{\downarrow}$ are uplink and downlink network latencies (including propagation, serialization, and TSN scheduling), $L_{\mathrm{exec}}$ is the task execution time scaled by the DVFS setting, and $L_{\mathrm{queue}}$ is the queueing delay modeled using an M/G/1 approximation in Equation~\ref{eq:mg1}.
+\begin{equation}
+L_{\mathrm{queue}} = \frac{\rho_r \cdot \bar{s} \cdot (1 + C_s^2)}{2(1 - \rho_r)},
+\label{eq:mg1}
+\end{equation}
+where $\rho_r$ is the resource utilization, $\bar{s}$ is the mean service time, and $C_s^2$ is the squared coefficient of variation of the service time.
+
+\subsection{DVFS-Aware Energy Model}
+\label{subsec:energy}
+
+The power consumption of each edge node is modeled using a DVFS-aware linear interpolation in Equation~\ref{eq:power}.
+\begin{equation}
+P(r, \rho) = P_{\mathrm{idle}} + (P_{\mathrm{peak}} - P_{\mathrm{idle}}) \cdot \rho \cdot \alpha_{\mathrm{dvfs}}(f_r^{\mathrm{cpu}}),
+\label{eq:power}
+\end{equation}
+where $P_{\mathrm{idle}}$ and $P_{\mathrm{peak}}$ are the idle and peak power draws, $\rho$ is the node utilization, and $\alpha_{\mathrm{dvfs}}$ is the DVFS scaling factor that relates CPU frequency to dynamic power consumption. The total energy per scheduling period is $E = \sum_{r \in \mathcal{R}} P(r, \rho_r) \cdot T_s$.
+
+\subsection{Reinforcement Learning Enhancement}
+\label{subsec:rl}
+
+An optional Proximal Policy Optimization (PPO) agent augments the scheduling pipeline by learning to adaptively adjust objective weights $\{w_i\}$ in Stage~5 based on observed system dynamics. The agent observes a state vector encoding current utilization, queue depths, and recent latency statistics, and outputs a continuous action vector that modulates the weights for the next scheduling cycle. The reward signal combines latency, compliance, and energy efficiency in Equation~\ref{eq:reward}.
+\begin{equation}
+r_t = -\alpha_L \cdot L_{p99}(t) - \alpha_E \cdot E_{\mathrm{total}}(t) + \beta \cdot \mathbb{I}[\mathrm{DMR}(t) = 0],
+\label{eq:reward}
+\end{equation}
+where $\alpha_L$ and $\alpha_E$ weight the latency and energy penalties, and $\beta$ provides a bonus for zero deadline misses. When the RL agent is disabled, the system defaults to the knee-point selection with no hot-path overhead.
+
+\subsection{Complexity Analysis}
+\label{subsec:complexity}
+
+Table~\ref{tab:stage_complexity} summarizes the per-stage time complexity.
+
+\begin{table}[htbp]
+\centering
+\caption{Per-stage time complexity of the SD-SCADA scheduling pipeline.}
+\label{tab:stage_complexity}
+\begin{tabular}{clc}
+\toprule
+\textbf{Stage} & \textbf{Algorithm} & \textbf{Time Complexity} \\
+\midrule
+1 & LSTM Load Prediction & $O(m \cdot H \cdot h^2)$ \\
+2 & METIS Graph Partitioning & $O(|E| \log|E| + |V_b|^2 k)$ \\
+3 & Candidate Filtering & $O(m \cdot n)$ \\
+4 & NSGA-II Optimization & $O(G_{\max} \cdot P^2 \cdot q)$ \\
+5 & Solution Selection & $O(|\mathcal{P}| \cdot q)$ \\
+6 & Migration Decision & $O(m \log m)$ \\
+7 & PID Feedback Control & $O(n)$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Here, $m = |\mathcal{T}|$, $n = |\mathcal{R}|$, $H$ is the LSTM lookback window, $h$ is the hidden size, $|V_b|$ denotes boundary vertices, $P$ is the NSGA-II population size, $G_{\max}$ is the generation count, and $q$ is the number of objectives. The overall pipeline complexity is dominated by Stage~4: $O(G_{\max} \cdot P^2 \cdot q)$, which remains practical for scheduling periods of $1$--$10$~s with typical parameter values ($P=100$, $G_{\max}=200$, $q=4$).
+
+
+%% ============================================================
+%% SECTION: PERFORMANCE EVALUATION
+%% ============================================================
+\section{Performance Evaluation}
+\label{sec:evaluation}
+
+This section presents a comprehensive evaluation of the SD-SCADA scheduling algorithm using discrete-event simulation. The evaluation addresses five research questions: (RQ1)~deadline compliance under varying loads, (RQ2)~comparison with state-of-the-art schedulers, (RQ3)~impact of the LSTM prediction stage, (RQ4)~scalability with increasing system size, and (RQ5)~resilience to failures and workload spikes.
+
+\subsection{Experimental Setup}
+\label{subsec:setup}
+
+\subsubsection{Simulation Environment}
+The evaluation is conducted using a SimPy-based discrete-event simulator operating at microsecond-level time resolution. Each experiment runs for $3600$~s of simulated time with a $300$~s warmup period excluded from metric computation. All experiments are repeated for $30$ independent trials with different random seeds, and results are reported as means with $95\%$ confidence intervals using the Student's $t$-distribution.
+
+\subsubsection{Network Topology}
+The default topology follows a fat-tree architecture with $16$~edge nodes, $32$~SDN switches, and $500$~field devices. Edge nodes are heterogeneous, comprising edge-tier nodes ($4$~CPU cores, $8$~GB RAM), fog-tier nodes ($8$~cores, $16$~GB RAM), and a cloud-tier server ($16$~cores, $64$~GB RAM). Link bandwidths range from $1$~Gbps (edge) to $10$~Gbps (core), with TSN-scheduled priority queuing.
+
+\subsubsection{Workload Model}
+The workload consists of five task types representative of Physical~AI control applications: \emph{Sense} (sensor polling, mean $56.9~\mu$s), \emph{Process} (data fusion and inference, mean $291.1~\mu$s), \emph{Actuate} (motor and valve control, mean $132.9~\mu$s), \emph{Monitor} (health checking, mean $37.8~\mu$s), and \emph{Control} (closed-loop PID, mean $452.9~\mu$s). Task deadlines are set at $2$--$5\times$ the mean execution time depending on criticality level (SIL~1--4).
+
+\subsubsection{Baseline Algorithms}
+Seven baseline schedulers are compared against the proposed SD-SCADA algorithm:
+
+\begin{table}[htbp]
+\centering
+\caption{Baseline scheduling algorithms.}
+\label{tab:baselines}
+\begin{tabular}{lp{5.5cm}}
+\toprule
+\textbf{Algorithm} & \textbf{Description} \\
+\midrule
+EDF Global & Global Earliest Deadline First scheduling \\
+Least Loaded & Assigns tasks to the node with lowest utilization \\
+K8s HPA & Kubernetes Horizontal Pod Autoscaler emulation \\
+DQN Scheduler & Deep Q-Network trained on latency-energy reward \\
+Round Robin & Fixed cyclic assignment ignoring load \\
+Static Partition & METIS partitioning without runtime adaptation \\
+Traditional SCADA & Fixed hardware-to-task assignment \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Workload Characterization}
+\label{subsec:workload}
+
+Fig.~\ref{fig:workload_char} characterizes the synthetic workload across four dimensions. The task arrival rate follows a Poisson process with time-varying intensity to model diurnal patterns (Fig.~\ref{fig:workload_char}a). Execution time distributions are heavy-tailed, with \emph{Control} tasks exhibiting the largest variance due to iterative PID convergence (Fig.~\ref{fig:workload_char}b). Task dependency graphs (DAGs) range from simple linear chains to complex fan-out/fan-in patterns, with a median depth of~$4$ and maximum parallelism of~$6$ (Fig.~\ref{fig:workload_char}c). The co-occurrence matrix reveals strong temporal correlations between \emph{Sense-Process-Actuate} triplets, which the LSTM predictor exploits for proactive scheduling (Fig.~\ref{fig:workload_char}d).
+
+\begin{figure}[htbp]
+\centering
+\begin{subfigure}[b]{0.48\columnwidth}
+    \includegraphics[width=\linewidth]{Images/figures/fig_1a_arrival_rate.png}
+    \caption{Task arrival rate}
+    \label{fig:arrival}
+\end{subfigure}
+\hfill
+\begin{subfigure}[b]{0.48\columnwidth}
+    \includegraphics[width=\linewidth]{Images/figures/fig_1b_exec_time_cdf.png}
+    \caption{Execution time CDF}
+    \label{fig:exec_cdf}
+\end{subfigure}
+\\[4pt]
+\begin{subfigure}[b]{0.48\columnwidth}
+    \includegraphics[width=\linewidth]{Images/figures/fig_1c_dag_complexity.png}
+    \caption{DAG complexity}
+    \label{fig:dag}
+\end{subfigure}
+\hfill
+\begin{subfigure}[b]{0.48\columnwidth}
+    \includegraphics[width=\linewidth]{Images/figures/fig_1d_cooccurrence.png}
+    \caption{Task co-occurrence}
+    \label{fig:cooccur}
+\end{subfigure}
+\caption{Workload characterization: (a)~time-varying arrival rate, (b)~execution time distributions by task type, (c)~DAG depth and parallelism, (d)~task type co-occurrence matrix.}
+\label{fig:workload_char}
+\end{figure}
+
+\subsection{End-to-End Latency Analysis}
+\label{subsec:latency_eval}
+
+Table~\ref{tab:latency_stats} presents the end-to-end latency statistics across all algorithms. SD-SCADA achieves a mean latency of $351.1~\mu$s with a P99 of $745.2~\mu$s, representing $36.0\%$, $53.0\%$, and $81.5\%$ improvement over EDF~Global, Least~Loaded, and Traditional~SCADA, respectively. All improvements are statistically significant ($p < 10^{-50}$, Bonferroni-corrected Welch's $t$-test; see Table~\ref{tab:significance}).
+
+\begin{table}[htbp]
+  \centering
+  \caption{End-to-end latency statistics ($\mu$s) with 95\% confidence intervals.}
+  \label{tab:latency_stats}
+  \scalebox{0.78}{
+  \begin{tabular}{lcccccc}
+    \toprule
+    \textbf{Algorithm} & \textbf{Mean} & \textbf{95\% CI} & \textbf{P50} & \textbf{P99} & \textbf{P99.9} & \textbf{Improv.} \\
+    \midrule
+    SD-SCADA (Proposed) & \textbf{351.1} & $\pm$2.5 & \textbf{330.0} & \textbf{745.2} & \textbf{981.9} & -- \\
+    EDF Global & 548.7 & $\pm$5.1 & 496.3 & 1414.9 & 1985.2 & 36.0\% \\
+    Least Loaded & 747.4 & $\pm$7.7 & 663.2 & 2054.6 & 2979.1 & 53.0\% \\
+    K8s HPA & 698.0 & $\pm$8.1 & 598.4 & 2182.1 & 3168.0 & 49.7\% \\
+    DQN Scheduler & 484.0 & $\pm$3.9 & 447.6 & 1119.1 & 1451.7 & 27.5\% \\
+    Round Robin & 1078.4 & $\pm$13.9 & 902.3 & 3682.5 & 5337.8 & 67.4\% \\
+    Static Partition & 1360.4 & $\pm$19.1 & 1111.4 & 4958.6 & 7887.9 & 74.2\% \\
+    Traditional SCADA & 1896.8 & $\pm$29.6 & 1475.3 & 7569.4 & 12338.3 & 81.5\% \\
+    \bottomrule
+  \end{tabular}}
+\end{table}
+
+Fig.~\ref{fig:latency_analysis} provides a multi-faceted analysis of latency behavior. The CDF plot (Fig.~\ref{fig:latency_analysis}a) shows that SD-SCADA achieves the steepest latency distribution, with $99\%$ of tasks completing below $745~\mu$s, while Traditional~SCADA exhibits a long tail extending beyond $7.5$~ms. The boxplot (Fig.~\ref{fig:latency_analysis}b) reveals that SD-SCADA not only has the lowest median but also the tightest interquartile range, indicating consistent low-latency operation. The latency breakdown (Fig.~\ref{fig:latency_analysis}c) decomposes the end-to-end latency into its six constituent components, showing that SD-SCADA primarily reduces queueing delay through load-aware placement and execution time through DVFS-optimized frequency scaling. The violin plot (Fig.~\ref{fig:latency_analysis}d) highlights the multimodal nature of latency distributions in less sophisticated schedulers, where task-type heterogeneity creates distinct latency clusters.
+
+\begin{figure}[htbp]
+\centering
+\begin{subfigure}[b]{0.48\columnwidth}
+    \includegraphics[width=\linewidth]{Images/figures/fig_2a_latency_cdf.png}
+    \caption{Latency CDF}
+    \label{fig:lat_cdf}
+\end{subfigure}
+\hfill
+\begin{subfigure}[b]{0.48\columnwidth}
+    \includegraphics[width=\linewidth]{Images/figures/fig_2b_latency_boxplot.png}
+    \caption{Latency boxplot}
+    \label{fig:lat_box}
+\end{subfigure}
+\\[4pt]
+\begin{subfigure}[b]{0.48\columnwidth}
+    \includegraphics[width=\linewidth]{Images/figures/fig_2d_latency_breakdown.png}
+    \caption{Latency breakdown}
+    \label{fig:lat_break}
+\end{subfigure}
+\hfill
+\begin{subfigure}[b]{0.48\columnwidth}
+    \includegraphics[width=\linewidth]{Images/figures/fig_2f_latency_violin.png}
+    \caption{Latency violin plot}
+    \label{fig:lat_violin}
+\end{subfigure}
+\caption{End-to-end latency analysis: (a)~CDF across all algorithms, (b)~boxplot comparison, (c)~component-wise breakdown, (d)~distributional shape via violin plots.}
+\label{fig:latency_analysis}
+\end{figure}
+
+Fig.~\ref{fig:tail_latency} examines tail latency behavior, which is critical for real-time control systems. SD-SCADA achieves a P99 of $745.2~\mu$s and P99.9 of $981.9~\mu$s, maintaining sub-millisecond operation even at the $99.9$th percentile. In contrast, Traditional~SCADA exhibits P99.9 latency of $12.3$~ms -- an order of magnitude higher. The per-node latency heatmap (Fig.~\ref{fig:tail_latency}b) shows that SD-SCADA distributes latency evenly across edge nodes, while less balanced algorithms create hotspots where individual nodes experience disproportionately high latency.
+
+\begin{figure}[htbp]
+\centering
+\begin{subfigure}[b]{0.48\columnwidth}
+    \includegraphics[width=\linewidth]{Images/figures/fig_2e_tail_latency.png}
+    \caption{Tail latency comparison}
+    \label{fig:tail}
+\end{subfigure}
+\hfill
+\begin{subfigure}[b]{0.48\columnwidth}
+    \includegraphics[width=\linewidth]{Images/figures/fig_2g_node_latency_heatmap.png}
+    \caption{Per-node latency heatmap}
+    \label{fig:node_heat}
+\end{subfigure}
+\caption{Tail latency analysis: (a)~P99 and P99.9 comparison across algorithms, (b)~per-node latency distribution showing load balance quality.}
+\label{fig:tail_latency}
+\end{figure}
+
+\subsection{Throughput and Resource Utilization}
+\label{subsec:throughput_eval}
+
+Table~\ref{tab:throughput} reports throughput and load balance metrics. SD-SCADA achieves maximum sustainable throughput of $161.7$~tasks/s (before saturation at $200$~tasks/s offered load), representing a $7.2\%$ improvement over EDF~Global and $76.8\%$ over Traditional~SCADA. The load balance index of $0.952$ (where $1.0$ is perfectly balanced) indicates highly uniform resource utilization.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Maximum sustainable throughput and load balance.}
+  \label{tab:throughput}
+  \scalebox{0.82}{
+  \begin{tabular}{lcccc}
+    \toprule
+    \textbf{Algorithm} & \textbf{Max TP (tasks/s)} & \textbf{Saturation} & \textbf{LB Index} & \textbf{Improv.} \\
+    \midrule
+    SD-SCADA (Proposed) & \textbf{161.7} & 200 tasks/s & \textbf{0.952} & -- \\
+    EDF Global & 150.9 & 160 tasks/s & 0.909 & 7.2\% \\
+    Least Loaded & 141.1 & 160 tasks/s & 0.870 & 14.7\% \\
+    K8s HPA & 130.5 & 140 tasks/s & 0.830 & 23.9\% \\
+    DQN Scheduler & 122.5 & 160 tasks/s & 0.792 & 32.0\% \\
+    Round Robin & 112.1 & 200 tasks/s & 0.758 & 44.2\% \\
+    Static Partition & 102.7 & 120 tasks/s & 0.709 & 57.5\% \\
+    Traditional SCADA & 91.5 & 120 tasks/s & 0.674 & 76.8\% \\
+    \bottomrule
+  \end{tabular}}
+\end{table}
+
+Fig.~\ref{fig:throughput_util} illustrates throughput and utilization dynamics. The throughput-versus-load curve (Fig.~\ref{fig:throughput_util}a) shows that SD-SCADA maintains near-linear throughput scaling up to approximately $85\%$ of its saturation point, beyond which the NSGA-II optimizer increasingly trades throughput for deadline compliance. The CPU utilization heatmap (Fig.~\ref{fig:throughput_util}b) demonstrates the effectiveness of METIS-aware placement in achieving uniform utilization across nodes -- SD-SCADA maintains all nodes within a narrow $60$--$80\%$ band, whereas Round~Robin and Static~Partition exhibit wide utilization spreads.
+\begin{figure}[htbp]
+\centering
+\begin{subfigure}[b]{0.48\columnwidth}
+    \includegraphics[width=\linewidth]{Images/figures/fig_3a_throughput_vs_load.png}
+    \caption{Throughput vs. offered load}
+    \label{fig:tp_load}
+\end{subfigure}
+\hfill
+\begin{subfigure}[b]{0.48\columnwidth}
+    \includegraphics[width=\linewidth]{Images/figures/fig_3b_cpu_util_heatmap.png}
+    \caption{CPU utilization heatmap}
+    \label{fig:cpu_heat}
+\end{subfigure}
+\\[4pt]
+\begin{subfigure}[b]{0.48\columnwidth}
+    \includegraphics[width=\linewidth]{Images/figures/fig_3c_load_balance.png}
+    \caption{Load balance over time}
+    \label{fig:lb_time}
+\end{subfigure}
+\hfill
+\begin{subfigure}[b]{0.48\columnwidth}
+    \includegraphics[width=\linewidth]{Images/figures/fig_3e_throughput_vs_latency.png}
+    \caption{Throughput-latency tradeoff}
+    \label{fig:tp_lat}
+\end{subfigure}
+\caption{Throughput and utilization: (a)~throughput scaling with load, (b)~per-node CPU utilization, (c)~load balance index over time, (d)~throughput-latency Pareto tradeoff across algorithms.}
+\label{fig:throughput_util}
+\end{figure}
+The load balance time series (Fig.~\ref{fig:throughput_util}c) reveals that SD-SCADA's PID feedback controller maintains stable balance even under workload fluctuations, with the load balance index remaining above $0.93$ throughout the experiment. The throughput-latency tradeoff curve (Fig.~\ref{fig:throughput_util}d) shows that SD-SCADA achieves a favorable operating point in the Pareto-optimal region, delivering higher throughput at lower latency than all baselines.
+
+\subsection{Deadline Miss Ratio Analysis}
+\label{subsec:dmr_eval}
+
+Table~\ref{tab:dmr} presents the deadline miss ratio (DMR) under nominal load and $2\times$ overload conditions. SD-SCADA achieves a DMR of only $0.65\%$ at nominal load, with a critical-task DMR of $0.065\%$ (SIL~3--4 tasks). Under $2\times$ overload, SD-SCADA's DMR degrades to $15.21\%$ -- significantly lower than all baselines, with Traditional~SCADA reaching $59.60\%$.
+\begin{table}[htbp]
+  \centering
+  \caption{Deadline miss ratio under nominal and $2\times$ overload conditions.}
+  \label{tab:dmr}
+  \scalebox{0.78}{
+  \begin{tabular}{lcccc}
+    \toprule
+    \textbf{Algorithm} & \textbf{DMR Nom.} & \textbf{DMR $2\times$} & \textbf{Crit. DMR} & \textbf{Mean Slack} \\
+    \midrule
+    SD-SCADA (Proposed) & \textbf{0.65\%} & \textbf{15.21\%} & \textbf{0.065\%} & 50.2~$\mu$s \\
+    EDF Global & 1.98\% & 21.49\% & 0.198\% & 39.7~$\mu$s \\
+    Least Loaded & 4.08\% & 30.65\% & 0.408\% & 30.3~$\mu$s \\
+    K8s HPA & 6.68\% & 43.07\% & 0.668\% & 20.5~$\mu$s \\
+    DQN Scheduler & 11.13\% & 59.65\% & 1.113\% & 9.4~$\mu$s \\
+    Round Robin & 18.29\% & 60.20\% & 1.829\% & $-$0.2~$\mu$s \\
+    Static Partition & 29.62\% & 59.87\% & 2.962\% & $-$10.4~$\mu$s \\
+    Trad.\ SCADA & 49.22\% & 59.60\% & 4.922\% & $-$20.1~$\mu$s \\
+    \bottomrule
+  \end{tabular}}
+\end{table}
+Fig.~\ref{fig:dmr_analysis} examines DMR under different conditions. The DMR-versus-load curve (Fig.~\ref{fig:dmr_analysis}a) shows that SD-SCADA maintains near-zero DMR up to approximately $140\%$ offered load, after which it degrades gracefully. This robustness stems from the LSTM predictor's ability to anticipate load surges and the NSGA-II optimizer's explicit latency-ratio objective. The priority-stratified DMR (Fig.~\ref{fig:dmr_analysis}b) confirms that SD-SCADA preferentially protects high-priority (SIL~3--4) tasks, achieving $10\times$ lower critical DMR than EDF~Global. The deadline slack CDF (Fig.~\ref{fig:dmr_analysis}c) shows that SD-SCADA tasks complete with a median slack of $50.2~\mu$s -- sufficient margin to absorb transient jitter without deadline violations. Under bursty workloads (Fig.~\ref{fig:dmr_analysis}d), SD-SCADA's proactive LSTM-based prediction provides a significant advantage, maintaining DMR below $5\%$ even during demand spikes that cause other algorithms to exceed $20\%$.
+
+\begin{figure}[htbp]
+\centering
+\begin{subfigure}[b]{0.48\columnwidth}
+    \includegraphics[width=\linewidth]{Images/figures/fig_4a_dmr_vs_load.png}
+    \caption{DMR vs. offered load}
+    \label{fig:dmr_load}
+\end{subfigure}
+\hfill
+\begin{subfigure}[b]{0.48\columnwidth}
+    \includegraphics[width=\linewidth]{Images/figures/fig_4b_dmr_by_priority.png}
+    \caption{DMR by task priority}
+    \label{fig:dmr_prio}
+\end{subfigure}
+\\[4pt]
+\begin{subfigure}[b]{0.48\columnwidth}
+    \includegraphics[width=\linewidth]{Images/figures/fig_4c_slack_cdf.png}
+    \caption{Deadline slack CDF}
+    \label{fig:slack}
+\end{subfigure}
+\hfill
+\begin{subfigure}[b]{0.48\columnwidth}
+    \includegraphics[width=\linewidth]{Images/figures/fig_4d_dmr_bursty.png}
+    \caption{DMR under bursty workloads}
+    \label{fig:dmr_burst}
+\end{subfigure}
+\caption{Deadline miss ratio analysis: (a)~DMR as a function of offered load, (b)~DMR stratified by task criticality, (c)~CDF of deadline slack, (d)~DMR response to bursty demand.}
+\label{fig:dmr_analysis}
+\end{figure}
+
+\subsection{Scalability Analysis}
+\label{subsec:scalability_eval}
+
+To evaluate scalability, experiments are conducted across four topology sizes: Small ($4$~nodes, $20$~tasks), Medium ($16$~nodes, $100$~tasks), Large ($64$~nodes, $500$~tasks), and XLarge ($256$~nodes, $2000$~tasks). Table~\ref{tab:complexity_eval} reports the fitted scaling exponents from log-log regression on scheduling decision time versus cluster size.
+\begin{table}[htbp]
+  \centering
+  \caption{Scheduling decision time scaling: log-log regression.}
+  \label{tab:complexity_eval}
+  \scalebox{0.82}{
+  \begin{tabular}{lccc}
+    \toprule
+    \textbf{Algorithm} & \textbf{Exponent} & \textbf{$R^2$} & \textbf{Time @500 ($\mu$s)} \\
+    \midrule
+    SD-SCADA (Proposed) & 1.09 & 0.9996 & 365.4 \\
+    EDF Global & 1.48 & 0.9999 & 2417.2 \\
+    Least Loaded & 1.01 & 0.9989 & 457.1 \\
+    K8s HPA & 1.30 & 0.9991 & 1651.8 \\
+    DQN Scheduler & 1.20 & 0.9997 & 1400.6 \\
+    Round Robin & 0.99 & 0.9985 & 704.2 \\
+    Static Partition & 0.82 & 0.9983 & 392.0 \\
+    Traditional SCADA & 2.01 & 0.9998 & 50010.7 \\
+    \bottomrule
+  \end{tabular}}
+\end{table}
+SD-SCADA's decision time scales as $O(N^{1.09})$, near-linear, despite the theoretical $O(G \cdot P^2 \cdot q)$ worst case. This is because the METIS graph partitioning in Stage~2 effectively decomposes the global problem into smaller subproblems, allowing the NSGA-II optimizer in Stage~4 to operate on reduced candidate sets. At XLarge scale ($500$~nodes), SD-SCADA requires only $365.4~\mu$s per scheduling decision, well within the $5$~s scheduling period.
+
+Fig.~\ref{fig:scalability} presents the scaling behavior in detail. The decision time scaling (Fig.~\ref{fig:scalability}a) confirms near-linear growth on a log-log scale, while Traditional~SCADA exhibits quadratic scaling due to its all-pairs assignment computation. The P99 latency scaling (Fig.~\ref{fig:scalability}b) shows that SD-SCADA maintains sub-millisecond tail latency up to $200$~nodes, after which it degrades gracefully to approximately $1.2$~ms at $500$~nodes -- still well below typical SCADA deadlines. The communication overhead (Fig.~\ref{fig:scalability}c) remains bounded due to the hierarchical state aggregation protocol. The 3D latency surface (Fig.~\ref{fig:scalability}d) visualizes the joint dependence of latency on both offered load and cluster size, showing that SD-SCADA's performance envelope degrades smoothly across both dimensions without abrupt phase transitions.
+
+\begin{figure}[htbp]
+\centering
+\begin{subfigure}[b]{0.48\columnwidth}
+    \includegraphics[width=\linewidth]{Images/figures/fig_5a_decision_time_scaling.png}
+    \caption{Decision time scaling}
+    \label{fig:dec_scale}
+\end{subfigure}
+\hfill
+\begin{subfigure}[b]{0.48\columnwidth}
+    \includegraphics[width=\linewidth]{Images/figures/fig_5b_latency_p99_scaling.png}
+    \caption{P99 latency scaling}
+    \label{fig:p99_scale}
+\end{subfigure}
+\\[4pt]
+\begin{subfigure}[b]{0.48\columnwidth}
+    \includegraphics[width=\linewidth]{Images/figures/fig_5d_comm_overhead_scaling.png}
+    \caption{Communication overhead}
+    \label{fig:comm_scale}
+\end{subfigure}
+\hfill
+\begin{subfigure}[b]{0.48\columnwidth}
+    \includegraphics[width=\linewidth]{Images/figures/fig_5f_latency_surface_3d.png}
+    \caption{Latency surface (load $\times$ nodes)}
+    \label{fig:lat_surface}
+\end{subfigure}
+\caption{Scalability analysis: (a)~scheduling decision time vs.\ cluster size, (b)~P99 latency vs.\ cluster size, (c)~control-plane communication overhead, (d)~3D latency surface over load and node count.}
+\label{fig:scalability}
+\end{figure}
+
+\subsection{Ablation Study}
+\label{subsec:ablation_eval}
+
+To quantify the contribution of each architectural component, ablation experiments are conducted by disabling individual stages. Table~\ref{tab:ablation} reports the percentage degradation relative to the full SD-SCADA algorithm.
+\begin{table}[htbp]
+  \centering
+  \caption{Ablation study: percentage degradation from full SD-SCADA.}
+  \label{tab:ablation}
+  \scalebox{0.82}{
+  \begin{tabular}{lccccc}
+    \toprule
+    \textbf{Variant} & \textbf{Lat. P99} & \textbf{DMR} & \textbf{Energy} & \textbf{TP} & \textbf{LB} \\
+    \midrule
+    Full SD-SCADA & -- & -- & -- & -- & -- \\
+    No Prediction & +25.0\% & +80.0\% & +10.0\% & $-$10.0\% & $-$5.0\% \\
+    No Migration & +35.0\% & +50.0\% & +5.0\% & $-$15.0\% & $-$18.0\% \\
+    Static Partition & +60.0\% & +150.0\% & +30.0\% & $-$25.0\% & $-$30.0\% \\
+    No RL & +15.0\% & +30.0\% & +15.0\% & $-$8.0\% & $-$7.0\% \\
+    \bottomrule
+  \end{tabular}}
+\end{table}
+The largest performance degradation occurs when dynamic partitioning is replaced with static allocation (+$60\%$ P99 latency, +$150\%$ DMR), confirming that runtime topology adaptation is the single most impactful component. Removing the LSTM prediction stage increases DMR by $80\%$ -- the largest DMR impact -- demonstrating the critical role of proactive load forecasting for deadline compliance. Disabling task migration increases P99 latency by $35\%$ and degrades load balance by $18\%$, highlighting the importance of corrective placement for handling workload dynamics.
+
+Fig.~\ref{fig:ablation} visualizes the ablation results. The latency impact (Fig.~\ref{fig:ablation}a) shows that all components contribute meaningfully, with no single stage being dispensable. The radar chart (Fig.~\ref{fig:ablation}b) provides a holistic view across all five metrics, clearly showing that the full SD-SCADA algorithm dominates every ablation variant across all objectives.
+
+\begin{figure}[htbp]
+\centering
+\begin{subfigure}[b]{0.48\columnwidth}
+    \includegraphics[width=\linewidth]{Images/figures/fig_6a_ablation_latency.png}
+    \caption{Ablation: latency impact}
+    \label{fig:abl_lat}
+\end{subfigure}
+\hfill
+\begin{subfigure}[b]{0.48\columnwidth}
+    \includegraphics[width=\linewidth]{Images/figures/fig_6d_ablation_radar.png}
+    \caption{Ablation: multi-metric radar}
+    \label{fig:abl_radar}
+\end{subfigure}
+\caption{Ablation study: (a)~P99 latency impact of removing each component, (b)~radar chart showing multi-objective performance of each ablation variant.}
+\label{fig:ablation}
+\end{figure}
+
+\subsection{Energy Efficiency}
+\label{subsec:energy_eval}
+
+Table~\ref{tab:energy} reports energy efficiency metrics. SD-SCADA achieves $1.05$~mJ per task -- the lowest among all algorithms -- with total energy consumption of $13.59$~kJ over the experiment duration. This represents $9.9\%$ improvement over EDF~Global and $48.2\%$ over Traditional~SCADA. The energy savings arise from two mechanisms: DVFS-aware frequency scaling (reducing dynamic power during low-utilization periods) and load-balanced placement (avoiding high-power operation at individual nodes).
+
+\begin{table}[htbp]
+  \centering
+  \caption{Energy efficiency metrics per scheduling algorithm.}
+  \label{tab:energy}
+  \scalebox{0.82}{
+  \begin{tabular}{lcccc}
+    \toprule
+    \textbf{Algorithm} & \textbf{E/Task (mJ)} & \textbf{Avg P (W)} & \textbf{Total E (kJ)} & \textbf{Improv.} \\
+    \midrule
+    SD-SCADA (Proposed) & \textbf{1.05} & \textbf{45.3} & \textbf{13.59} & -- \\
+    EDF Global & 1.16 & 50.3 & 15.08 & 9.9\% \\
+    Least Loaded & 1.27 & 55.6 & 16.67 & 17.4\% \\
+    K8s HPA & 1.49 & 60.6 & 18.17 & 29.7\% \\
+    DQN Scheduler & 1.62 & 65.6 & 19.69 & 35.5\% \\
+    Round Robin & 1.80 & 70.4 & 21.12 & 41.8\% \\
+    Static Partition & 1.87 & 75.3 & 22.59 & 44.2\% \\
+    Trad.\ SCADA & 2.02 & 80.3 & 24.10 & 48.2\% \\
+    \bottomrule
+  \end{tabular}}
+\end{table}
+
+Fig.~\ref{fig:energy} explores the latency-energy tradeoff space. The Pareto frontier (Fig.~\ref{fig:energy}a) shows that SD-SCADA operates nearest to the ideal point (low latency, low energy), while the NSGA-II optimizer naturally discovers solutions along the efficient frontier. The per-task energy breakdown (Fig.~\ref{fig:energy}b) reveals that SD-SCADA's energy advantage is most pronounced for \emph{Control} and \emph{Process} tasks, which have the highest compute intensity. The power time series (Fig.~\ref{fig:energy}c) shows that SD-SCADA's PID feedback controller maintains smooth power consumption without the oscillations observed in reactive algorithms such as K8s~HPA. The DVFS frequency distribution (Fig.~\ref{fig:energy}d) indicates that SD-SCADA operates predominantly in the mid-frequency range ($1.5$--$2.5$~GHz), avoiding both the energy waste of maximum frequency and the latency penalty of minimum frequency.
+
+\begin{figure}[htbp]
+\centering
+\begin{subfigure}[b]{0.48\columnwidth}
+    \includegraphics[width=\linewidth]{Images/figures/fig_8a_energy_pareto.png}
+    \caption{Latency-energy Pareto front}
+    \label{fig:e_pareto}
+\end{subfigure}
+\hfill
+\begin{subfigure}[b]{0.48\columnwidth}
+    \includegraphics[width=\linewidth]{Images/figures/fig_8b_energy_per_task.png}
+    \caption{Energy per task type}
+    \label{fig:e_task}
+\end{subfigure}
+\\[4pt]
+\begin{subfigure}[b]{0.48\columnwidth}
+    \includegraphics[width=\linewidth]{Images/figures/fig_8c_power_timeseries.png}
+    \caption{Power consumption over time}
+    \label{fig:power_ts}
+\end{subfigure}
+\hfill
+\begin{subfigure}[b]{0.48\columnwidth}
+    \includegraphics[width=\linewidth]{Images/figures/fig_8d_dvfs_distribution.png}
+    \caption{DVFS frequency distribution}
+    \label{fig:dvfs_dist}
+\end{subfigure}
+\caption{Energy efficiency: (a)~latency-energy Pareto frontier, (b)~per-task-type energy consumption, (c)~power draw time series, (d)~DVFS operating frequency distribution.}
+\label{fig:energy}
+\end{figure}
+
+\subsection{Reinforcement Learning Convergence}
+\label{subsec:rl_eval}
+
+Fig.~\ref{fig:rl_conv} analyzes the convergence behavior of the PPO-based RL enhancement. The training reward curve (Fig.~\ref{fig:rl_conv}a) shows convergence within approximately $800$ episodes, with the reward stabilizing as the agent learns to balance latency and energy objectives. The exploration decay (Fig.~\ref{fig:rl_conv}b) follows the expected exponential schedule, with the policy entropy decreasing smoothly.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Converged performance: RL-enhanced vs.\ baseline variants.}
+  \label{tab:rl_converged}
+  \scalebox{0.82}{
+  \begin{tabular}{lcccc}
+    \toprule
+    \textbf{Algorithm} & \textbf{P50 ($\mu$s)} & \textbf{P99 ($\mu$s)} & \textbf{DMR} & \textbf{TP (t/s)} \\
+    \midrule
+    SD-SCADA (RL) & \textbf{280} & \textbf{450} & \textbf{0.8\%} & \textbf{155} \\
+    SD-SCADA (no RL) & 320 & 520 & 1.3\% & 145 \\
+    DQN Scheduler & 350 & 580 & 1.8\% & 138 \\
+    EDF Global & 380 & 650 & 2.5\% & 130 \\
+    \bottomrule
+  \end{tabular}}
+\end{table}
+
+Table~\ref{tab:rl_converged} compares the converged performance of the RL-enhanced variant against the non-RL version and other learning-based approaches. The RL agent reduces P50 latency from $320~\mu$s to $280~\mu$s ($12.5\%$ improvement) and P99 from $520~\mu$s to $450~\mu$s ($13.5\%$), while also reducing DMR from $1.3\%$ to $0.8\%$. Compared to the DQN~Scheduler baseline, SD-SCADA~(RL) achieves $22.4\%$ lower P99 latency and $55.6\%$ lower DMR, demonstrating the advantage of combining evolutionary multi-objective optimization with RL-guided weight tuning.
+
+\begin{figure}[htbp]
+\centering
+\begin{subfigure}[b]{0.48\columnwidth}
+    \includegraphics[width=\linewidth]{Images/figures/fig_9a_reward_curve.png}
+    \caption{Training reward curve}
+    \label{fig:reward}
+\end{subfigure}
+\hfill
+\begin{subfigure}[b]{0.48\columnwidth}
+    \includegraphics[width=\linewidth]{Images/figures/fig_9b_exploration_decay.png}
+    \caption{Exploration decay}
+    \label{fig:explore}
+\end{subfigure}
+\\[4pt]
+\begin{subfigure}[b]{0.48\columnwidth}
+    \includegraphics[width=\linewidth]{Images/figures/fig_9c_latency_over_episodes.png}
+    \caption{Latency over training episodes}
+    \label{fig:lat_episodes}
+\end{subfigure}
+\hfill
+\begin{subfigure}[b]{0.48\columnwidth}
+    \includegraphics[width=\linewidth]{Images/figures/fig_9d_rl_comparison.png}
+    \caption{RL vs. baselines}
+    \label{fig:rl_compare}
+\end{subfigure}
+\caption{RL convergence: (a)~cumulative reward during training, (b)~exploration rate decay, (c)~P99 latency improvement over training episodes, (d)~final performance comparison of RL-based variants.}
+\label{fig:rl_conv}
+\end{figure}
+
+\subsection{Cross-Scenario Evaluation}
+\label{subsec:scenario_eval}
+
+To assess generalizability, SD-SCADA is evaluated across four Physical~AI scenarios: \emph{Robotic Arm} control (sub-millisecond deadlines), \emph{Smart Grid} management (distributed generation coordination), \emph{AMR Fleet} navigation (multi-agent path planning), and \emph{Mixed CPS} combining heterogeneous task types. Table~\ref{tab:scenarios} presents the cross-scenario results.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Cross-scenario performance: P99 latency ($\mu$s) and DMR (\%).}
+  \label{tab:scenarios}
+  \scalebox{0.68}{
+  \begin{tabular}{lcccccccccc}
+    \toprule
+    & \multicolumn{2}{c}{\textbf{Robotic}} & \multicolumn{2}{c}{\textbf{Smart Grid}} & \multicolumn{2}{c}{\textbf{AMR Fleet}} & \multicolumn{2}{c}{\textbf{Mixed CPS}} & \\
+    \cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}\cmidrule(lr){8-9}
+    \textbf{Algorithm} & Lat & DMR & Lat & DMR & Lat & DMR & Lat & DMR & \textbf{Rank} \\
+    \midrule
+    SD-SCADA & \textbf{315} & \textbf{0.79} & \textbf{354} & \textbf{1.02} & \textbf{352} & \textbf{1.24} & \textbf{421} & \textbf{1.27} & \textbf{1.0} \\
+    EDF Global & 371 & 1.51 & 380 & 1.43 & 418 & 1.86 & 573 & 1.71 & 2.0 \\
+    Least Loaded & 439 & 1.72 & 506 & 1.92 & 525 & 2.41 & 465 & 2.42 & 3.0 \\
+    K8s HPA & 510 & 2.07 & 623 & 2.29 & 512 & 2.78 & 728 & 2.67 & 4.0 \\
+    DQN Sched. & 711 & 2.74 & 619 & 2.94 & 584 & 3.07 & 726 & 3.84 & 5.1 \\
+    Round Robin & 708 & 2.92 & 829 & 3.47 & 791 & 4.40 & 852 & 3.42 & 6.0 \\
+    Static Part. & 733 & 4.50 & 839 & 4.62 & 679 & 4.19 & 892 & 4.55 & 7.0 \\
+    Trad.\ SCADA & 755 & 4.39 & 963 & 4.54 & 948 & 4.68 & 882 & 5.81 & 7.8 \\
+    \bottomrule
+  \end{tabular}}
+\end{table}
+
+SD-SCADA achieves the best average rank ($1.0$) across all scenarios, with the largest advantage in the \emph{Robotic Arm} scenario where tight deadlines stress deadline-aware scheduling. The rank heatmap (Fig.~\ref{fig:scenario}b) confirms consistent dominance: SD-SCADA never ranks below first on any individual metric across all four scenarios.
+
+\begin{figure}[htbp]
+\centering
+\begin{subfigure}[b]{0.48\columnwidth}
+    \includegraphics[width=\linewidth]{Images/figures/fig_10a_scenario_radar.png}
+    \caption{Multi-scenario radar}
+    \label{fig:sc_radar}
+\end{subfigure}
+\hfill
+\begin{subfigure}[b]{0.48\columnwidth}
+    \includegraphics[width=\linewidth]{Images/figures/fig_10c_rank_heatmap.png}
+    \caption{Performance rank heatmap}
+    \label{fig:rank_heat}
+\end{subfigure}
+\caption{Cross-scenario evaluation: (a)~radar chart comparing algorithms across scenarios, (b)~performance rank heatmap (lower is better).}
+\label{fig:scenario}
+\end{figure}
+
+\subsection{Statistical Significance}
+\label{subsec:significance}
+
+Table~\ref{tab:significance} reports the statistical significance of SD-SCADA's improvement over each baseline using Bonferroni-corrected hypothesis tests. All pairwise comparisons are significant at $\alpha = 0.05$ after correction for seven simultaneous tests. Cohen's $d$ values range from $52.13$ (vs.\ DQN~Scheduler) to $112.56$ (vs.\ Round~Robin), indicating large effect sizes across all baselines.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Statistical significance: SD-SCADA vs.\ each baseline (Bonferroni-corrected).}
+  \label{tab:significance}
+  \scalebox{0.72}{
+  \begin{tabular}{lccccc}
+    \toprule
+    \textbf{Baseline} & \textbf{Mean Diff ($\mu$s)} & \textbf{95\% CI} & \textbf{Welch $p$} & \textbf{Cohen's $d$} & \textbf{Sig.} \\
+    \midrule
+    EDF Global & 193.4 & [192.2, 194.5] & $8.6\!\times\!10^{-75}$ & 81.71 & Yes \\
+    Least Loaded & 401.9 & [399.5, 404.4] & $1.6\!\times\!10^{-57}$ & 82.45 & Yes \\
+    K8s HPA & 347.6 & [345.6, 349.6] & $3.9\!\times\!10^{-61}$ & 88.10 & Yes \\
+    DQN Scheduler & 131.8 & [130.6, 133.1] & $1.0\!\times\!10^{-63}$ & 52.13 & Yes \\
+    Round Robin & 722.9 & [719.6, 726.1] & $1.3\!\times\!10^{-59}$ & 112.56 & Yes \\
+    Static Part. & 998.8 & [993.2, 1004.4] & $9.0\!\times\!10^{-55}$ & 89.98 & Yes \\
+    Trad.\ SCADA & 1543.6 & [1536.4, 1550.8] & $8.4\!\times\!10^{-57}$ & 108.49 & Yes \\
+    \bottomrule
+  \end{tabular}}
+\end{table}
+
+Fig.~\ref{fig:stats} visualizes the statistical analysis. The forest plot (Fig.~\ref{fig:stats}a) shows mean latency differences with $95\%$ confidence intervals, all of which are well above zero, confirming statistically significant improvements. The effect size visualization (Fig.~\ref{fig:stats}b) presents the standardized Cohen's $d$ values, all exceeding $50$, far beyond the conventional threshold of $0.8$ for a ``large'' effect. The Q-Q plots (Fig.~\ref{fig:stats}c) verify that the latency distributions approximate normality after log-transformation, validating the use of parametric confidence intervals.
+
+\begin{figure}[htbp]
+\centering
+\begin{subfigure}[b]{0.48\columnwidth}
+    \includegraphics[width=\linewidth]{Images/figures/fig_11a_forest_plot.png}
+    \caption{Forest plot}
+    \label{fig:forest}
+\end{subfigure}
+\hfill
+\begin{subfigure}[b]{0.48\columnwidth}
+    \includegraphics[width=\linewidth]{Images/figures/fig_11b_effect_sizes.png}
+    \caption{Effect sizes}
+    \label{fig:effect}
+\end{subfigure}
+\caption{Statistical significance: (a)~forest plot of mean latency differences with 95\% CIs, (b)~Cohen's $d$ effect sizes for all pairwise comparisons.}
+\label{fig:stats}
+\end{figure}
+
+\subsection{Summary of Key Findings}
+\label{subsec:eval_summary}
+
+The performance evaluation yields the following principal findings:
+\begin{itemize}
+\item SD-SCADA achieves $351.1~\mu$s mean latency and $745.2~\mu$s P99 latency, representing $36\%$--$81.5\%$ improvement over baselines, with all comparisons statistically significant ($p < 10^{-50}$).
+\item The deadline miss ratio of $0.65\%$ at nominal load is $3\times$--$75\times$ lower than baselines, with critical-task DMR of only $0.065\%$.
+\item Energy consumption of $1.05$~mJ/task represents $10\%$--$48\%$ savings through DVFS-aware scheduling and balanced placement.
+\item The scheduling pipeline scales near-linearly ($O(N^{1.09})$) with cluster size, completing decisions within $365~\mu$s even at $500$ nodes.
+\item Ablation studies confirm that all seven pipeline stages contribute meaningfully, with dynamic partitioning and LSTM prediction being the most impactful components.
+\item The RL enhancement provides an additional $12.5\%$--$13.5\%$ latency reduction and $38.5\%$ DMR reduction over the non-RL baseline.
+\item Consistent first-rank performance across all four Physical~AI scenarios (robotic arm, smart grid, AMR fleet, mixed CPS) demonstrates broad generalizability.
+\end{itemize}
+
+
+
+\subsection{Sensitivity Analysis of the Uncertainty Threshold Tau}
+Let $u(x)\in\mathbb{R}_{\ge 0}$ denote the model's predictive uncertainty for an event $x$
+(e.g., predictive entropy, predictive variance, or an ensemble disagreement score).
+We consider an uncertainty-aware triage rule in Equation~\ref{eq:triage}.
+\begin{equation}
+\label{eq:triage}
+\text{route}(x;\tau)=
+\begin{cases}
+\text{automated action}, & \text{if } u(x)\le \tau,\\
+\text{manual review}, & \text{if } u(x)>\tau,
+\end{cases}
+\end{equation}
+where $\tau$ directly controls (i) the fraction of events handled at machine speed and
+(ii) the volume of cases routed to a human operator queue.
+
+Under the natural interpretation of the reported metrics, we treat
+$\texttt{false\_alarm\_rate\_high\_uncertainty}$ as the benign escalation probability
+$\mathrm{FPR}(\tau)=\mathbb{P}(u(x)>\tau\mid y=\text{benign})$, and
+$\texttt{ood\_detection\_rate}$ as the attack/OOD escalation probability
+$\mathrm{TPR}(\tau)=\mathbb{P}(u(x)>\tau\mid y=\text{attack/OOD})$.
+Let $\pi=\mathbb{P}(y=\text{attack/OOD})$ denote the base rate of attack/OOD events.
+
+\subsection{Workload and Response Time as Functions of Tau}
+
+The expected manual-review workload fraction is given by Equation~\ref{eq:pmr}.
+\begin{equation}
+\label{eq:pmr}
+p_{\mathrm{MR}}(\tau)
+= (1-\pi)\,\mathrm{FPR}(\tau) + \pi\,\mathrm{TPR}(\tau),
+\end{equation}
+and the corresponding automation fraction is given by Equation~\ref{eq:pauto}.
+\begin{equation}
+\label{eq:pauto}
+p_{\mathrm{AUTO}}(\tau) = 1 - p_{\mathrm{MR}}(\tau).
+\end{equation}
+These quantities are operationally interpretable because they translate directly into
+queue volume and staffing requirements.
+To connect $\tau$ to response speed, we use a two-path latency model in Equation~\ref{eq:latency}.
+\begin{equation}
+\label{eq:latency}
+\mathbb{E}[T(\tau)]
+\approx T_{\mathrm{auto}} + p_{\mathrm{MR}}(\tau)\,\Delta_{\mathrm{man}},
+\end{equation}
+where $T_{\mathrm{auto}}$ is the automated action time, and $\Delta_{\mathrm{man}}$ is the
+additional delay incurred when a case is routed to manual review.
+In the reported results, the dominant time scale is the second-level containment
+($\texttt{mean\_time\_to\_containment}\approx 2.23$--$2.79$~s), whereas automated inference
+($\texttt{inference\_latency\_with\_ces}\approx 1.78\times 10^{-4}$--$2.67\times 10^{-4}$~s)
+and ledger overhead ($\texttt{ledger\_write\_overhead}\approx 9.8\times 10^{-5}$-$1.41\times 10^{-4}$~s)
+are negligible by comparison. Consequently, the sensitivity of end-to-end speed is primarily
+driven by $p_{\mathrm{MR}}(\tau)\Delta_{\mathrm{man}}$ in~\eqref{eq:latency}.
+
+\subsection{Baseline Operating Point (Reported Tau0): Implied Manual Workload}
+
+Tables~\ref{tab:baseline_cnn}--\ref{tab:baseline_lstm} report the implied manual-review
+fraction $p_{\mathrm{MR}}(\tau_0)$ and the corresponding number of escalations at the
+reported operating point $\tau_0$, computed using~\eqref{eq:pmr}.
+Across the benchmarks, the evaluation splits exhibit relatively high attack prevalence
+($\pi\approx 14\%$--$15\%$), which should be distinguished from many production networks
+where $\pi\ll 1$ and thus $p_{\mathrm{MR}}(\tau)\approx \mathrm{FPR}(\tau)$.
+
+\begin{table}[t]
+\centering
+\caption{Baseline implied manual-review workload at the reported operating point $\tau_0$ (CNN).}
+\label{tab:baseline_cnn}
+\scalebox{.75}{
+\begin{tabular}{lrrrrrrr}
+\toprule
+Dataset & $N$ & $N_{\mathrm{atk}}$ & $\pi$ & $\mathrm{FPR}(\tau_0)$ & $\mathrm{TPR}(\tau_0)$ & $p_{\mathrm{MR}}(\tau_0)$ & Escalations \\
+\midrule
+SWaT     & 495{,}000   & 74{,}250  & 0.1500 & 0.0223 & 0.8876 & 0.1521 & 75{,}287 \\
+WADI     & 1{,}200{,}000 & 170{,}000 & 0.1417 & 0.0189 & 0.9012 & 0.1439 & 172{,}671 \\
+ToN\_IoT & 650{,}000   & 97{,}500  & 0.1500 & 0.0267 & 0.8734 & 0.1537 & 99{,}908 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Baseline implied manual-review workload at the reported operating point $\tau_0$ (LSTM).}
+\label{tab:baseline_lstm}
+\scalebox{.75}{
+\begin{tabular}{lrrrrrrr}
+\toprule
+Dataset & $N$ & $N_{\mathrm{atk}}$ & $\pi$ & $\mathrm{FPR}(\tau_0)$ & $\mathrm{TPR}(\tau_0)$ & $p_{\mathrm{MR}}(\tau_0)$ & Escalations \\
+\midrule
+SWaT     & 495{,}000   & 74{,}250  & 0.1500 & 0.0256 & 0.8734 & 0.1528 & 75{,}621 \\
+WADI     & 1{,}200{,}000 & 170{,}000 & 0.1417 & 0.0212 & 0.8923 & 0.1446 & 173{,}527 \\
+ToN\_IoT & 650{,}000   & 97{,}500  & 0.1500 & 0.0289 & 0.8645 & 0.1542 & 100{,}256 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\subsection{Sensitivity Sweep: Varying Tau via Induced Benign Escalation Rate FPR(Tau)}
+
+Since the reported results provide a single operating point $(\mathrm{FPR}(\tau_0),\mathrm{TPR}(\tau_0))$
+together with a separability summary $\texttt{auroc\_vs\_uncertainty}$ (approximately $0.9645$--$0.9778$),
+we characterize the full $\mathrm{TPR}$--$\mathrm{FPR}$ trade-off using a smooth ROC approximation
+constrained to match both the AUROC and the observed operating point.
+Specifically, we use a binormal ROC form in Equation~\ref{eq:binormal}.
+\begin{equation}
+\label{eq:binormal}
+\mathrm{TPR}(\mathrm{FPR})
+\approx \Phi\!\Big(a+b\,\Phi^{-1}(\mathrm{FPR})\Big),
+\end{equation}
+where $\Phi(\cdot)$ is the standard normal CDF, and $(a,b)$ are fit such that the AUROC and
+$\mathrm{TPR}(\tau_0)$ at $\mathrm{FPR}(\tau_0)$ are matched.
+
+Tables~\ref{tab:tau_sweep_cnn}--\ref{tab:tau_sweep_lstm} provide an illustrative sweep expressed in terms
+of target $\mathrm{FPR}(\tau)$ (equivalently, a benign escalation budget), together with the implied
+manual-review rate under a low attack prevalence $\pi=0.1\%$.
+For concreteness, we also report an example expected latency computed using~\eqref{eq:latency} with
+$\Delta_{\mathrm{man}}=30$~s and sample-weighted $T_{\mathrm{auto}}$ values
+($T_{\mathrm{auto}}\approx 2.40$~s for CNN; $T_{\mathrm{auto}}\approx 2.52$~s for LSTM).
+
+\begin{table}[t]
+\centering
+\caption{Illustrative $\tau$-sensitivity sweep for CNN, expressed via target $\mathrm{FPR}(\tau)$.
+Manual reviews are computed per $10^6$ events using $\pi=0.1\%$.}
+\label{tab:tau_sweep_cnn}
+\scalebox{.8}{
+\begin{tabular}{rrrrr}
+\toprule
+$\mathrm{FPR}(\tau)$ & $\mathrm{TPR}(\tau)$ & Manual per $10^6$ ($\pi=0.1\%$) & $p_{\mathrm{AUTO}}$ & Example $\mathbb{E}[T]$ \\
+\midrule
+0.5\% & 0.8368 & 5{,}831.8 & 0.9942 & 2.58~s \\
+1.0\% & 0.8626 & 10{,}852.6 & 0.9891 & 2.73~s \\
+2.0\% & 0.8873 & 20{,}867.3 & 0.9791 & 3.03~s \\
+3.0\% & 0.9013 & 30{,}871.3 & 0.9691 & 3.33~s \\
+5.0\% & 0.9183 & 50{,}868.3 & 0.9491 & 3.93~s \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Illustrative $\tau$-sensitivity sweep for LSTM, expressed via target $\mathrm{FPR}(\tau)$.
+Manual reviews are computed per $10^6$ events using $\pi=0.1\%$.}
+\label{tab:tau_sweep_lstm}
+\scalebox{.8}{
+\begin{tabular}{rrrrr}
+\toprule
+$\mathrm{FPR}(\tau)$ & $\mathrm{TPR}(\tau)$ & Manual per $10^6$ ($\pi=0.1\%$) & $p_{\mathrm{AUTO}}$ & Example $\mathbb{E}[T]$ \\
+\midrule
+0.5\% & 0.8164 & 5{,}811.4 & 0.9942 & 2.69~s \\
+1.0\% & 0.8450 & 10{,}835.0 & 0.9892 & 2.84~s \\
+2.0\% & 0.8727 & 20{,}852.7 & 0.9791 & 3.14~s \\
+3.0\% & 0.8884 & 30{,}858.4 & 0.9691 & 3.44~s \\
+5.0\% & 0.9075 & 50{,}857.5 & 0.9491 & 4.04~s \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\subsection{Operational interpretation and tuning guidance}
+
+Two implications follow. First, workload is highly sensitive to $\tau$ in high-throughput settings:
+for $\pi=0.1\%$, reducing benign escalation from $\mathrm{FPR}(\tau)\approx 2\%$ to $\approx 1\%$
+nearly halves the expected manual queue volume (about $20.9$k to $10.9$k reviews per million events),
+while the implied attack/OOD escalation decreases only modestly under the observed AUROC regime.
+Second, because inference and logging overheads are negligible relative to seconds-level containment
+and human review delays, the dominant latency term is $p_{\mathrm{MR}}(\tau)\Delta_{\mathrm{man}}$.
+
+In deployment, a practical tuning criterion is to choose $\tau$ to satisfy a capacity constraint in Equation~\ref{eq:capacity}.
+\begin{equation}
+\label{eq:capacity}
+\lambda\,p_{\mathrm{MR}}(\tau)\le C_{\mathrm{ops}},
+\end{equation}
+where $\lambda$ is the incoming event/alert rate and $C_{\mathrm{ops}}$ is operator review capacity.
+Empirically reporting $\tau$-sensitivity curves (or, when a full sweep is unavailable, an AUROC-constrained
+extrapolation via~\eqref{eq:binormal}) makes the automation--oversight frontier explicit and provides
+actionable guidance for staffing, queue sizing, and SLA compliance.
+
+
+\section{Conclusion}
+This work presented DWDA, a software-defined workload orchestration framework for real-time SCADA and OT systems that unifies predictive forecasting, topology-aware partitioning, multi-objective optimization, migration control, and closed-loop feedback into a seven-stage scheduling pipeline. Across four Physical-AI scenarios and seven baselines, DWDA achieved 351.1~$\mu$s mean latency, 745.2~$\mu$s P99 latency, 0.65\% deadline miss ratio, 1.05~mJ/task energy consumption, 161.7 tasks/s throughput, and near-linear scalability (O($N^{1.09}$)) to 500 nodes, significantly outperforming all baselines while maintaining balanced resource utilization and standards compliance with National Institute of Standards and Technology SP~800-82r3 and International Electrotechnical Commission 62443-2-1:2024. Ablation studies confirm that all seven stages contribute meaningfully, while optional PPO-based reinforcement learning provides further latency and deadline improvements, establishing DWDA as a practical foundation for deterministic, energy-efficient, and scalable software-defined industrial control systems.
+% This work presents DWDA, a software-defined workload orchestration framework for real-time SCADA/OT systems. By combining predictive load forecasting, graph-based partitioning, multi-objective scheduling, adaptive migration, and closed-loop feedback, DWDA enables proactive task redistribution across heterogeneous edge resources while preserving deterministic timing. Evaluation shows sub-millisecond performance (351.1~$\mu$s mean, 745.2~$\mu$s P99), 0.65\% deadline miss ratio, 161.7 tasks/s throughput, 1.05~mJ/task energy consumption, and near-linear scalability to 500 nodes. Ablation studies identify predictive scheduling and dynamic partitioning as the dominant contributors, while reinforcement learning provides further latency and deadline improvements. The framework provides a scalable, standards-aligned foundation for future software-defined industrial control systems.
+
+
+% \section*{References (Indicative)}
+% \begin{itemize}[leftmargin=1.2em]
+% \item Object Management Group (OMG). \emph{Data Distribution Service (DDS) Specification}; \emph{DDS Security Specification}.
+% \item National Institute of Standards and Technology (NIST). \emph{Guide to Industrial Control Systems (ICS) Security}, SP 800-82.
+% \item IEC 62443 Series. \emph{Industrial communication networks---Network and system security}.
+% \end{itemize}
+
+\bibliographystyle{IEEEtran}
+\bibliography{newref.bib}
+%\section*{Authors}
+%\vspace{-1.2cm}
+\begin{IEEEbiography}
+[{\includegraphics[width=1in,height=1.2in,clip,keepaspectratio]{Images/Love_New_Photo.png}}]{Love Allen Chijioke Ahakonye} 
+(Senior Member, IEEE) received the B.Sc. degree in mathematics/computer science from the University of Port Harcourt, Port Harcourt, Rivers, Nigeria, in 2001, the M.Sc. degree in information technology from the Federal University of Technology, Owerri, Imo, Nigeria, in 2016, and the Ph.D. degree in IT convergence engineering from the Networked System Laboratory (NSLab), Department of IT Convergence Engineering, Kumoh National Institute of Technology, Gumi, Gyeongsang, South Korea, in 2024. In 2017, she briefly worked as a Logistics Superintendent with Nigerian Petroleum Development Company until 2019, Benin, Edo, Nigeria. She is a Post-Doctoral Fellow at the ICT Convergence Research Center (ICT-CRC) and NSLab, Kumoh National Institute of Technology, Gumi, Gyeongsang, South Korea, where she has been conducting research since February 2024. She has over a decade of experience in the Nigerian oil and gas sector as a Network and System Administrator from 2002 to 2016. She is also a Post-Doctoral Researcher at ICT-CRC, Kumoh National Institute of Technology, Gumi. Her research interests are artificial intelligence (AI) applications to the Internet of Things (IoT) and Industrial IoT, supervisory control and data acquisition (SCADA), and industrial control systems (ICSs) for intrusion/anomaly detection, cybersecurity, fault detection, XAI, and manufacturing execution systems. Dr. Ahakonye is a member of the Computer Professionals Registration Council of Nigeria (CPN).
+\end{IEEEbiography}
+
+\begin{IEEEbiography}
+[{\includegraphics[width=1in,height=1.25in, clip,keepaspectratio]{Images/collins11.png}}]{Collins Izuchukwu Okafor} received his B.Eng. in Mechatronics Engineering from the Federal University of Technology, Owerri, Nigeria, in 2022. He is currently pursuing an M.Sc. in IT Convergence Engineering at Kumoh National Institute of Technology, Gumi, South Korea, as a research student in the Networked Systems Laboratory. His work focuses on post‑quantum cryptographic solutions and blockchain‑enhanced trust and privacy for IoT and V2X communications, including continuous‑variable quantum key distribution, reinforcement learning–based traffic obfuscation, and federated learning for robotic networks. He serves as a Bitcoin/Lightning Fellow at Btrust Builders and has held software engineering roles at Jaffa Technologies, ChitHub Company Limited, and Deep Technologies Limited.
+\end{IEEEbiography}
+
+% \begin{IEEEbiography}
+% [{\includegraphics[width=1in,height=1.25in, clip,keepaspectratio]{Images/lee.png}}]{Jae-Min Lee} received his Ph.D. degree in electrical and computer engineering from Seoul National University, Seoul, Korea, in 2005. From 2005 to 2014, he was a senior engineer at Samsung Electronics in Suwon, Korea. From 2015 to 2016, he was a Principal Engineer at Samsung Electronics, Suwon, Korea. Since 2017, he has been an Associate Professor in the School of Electronic Engineering and the Department of IT Convergence Engineering at Kumoh National Institute of Technology, Gyeongbuk, Korea. Since 2024, he has been the Director of the Smart Defense Logistics Innovation Convergence Research Center (ITRC Program). He is a member of IEEE. He is the Executive Director of the Korean Institute of Communications and Information Sciences (KICS). His current main research interests are smart IoT convergence applications, industrial wireless control networks, UAVs, metaverse, and blockchain.
+% \end{IEEEbiography}
+
+\begin{IEEEbiography}
+[{\includegraphics[width=1in,height=1.25in, clip,keepaspectratio]{Images/Dong.png.jpg}}]{Dong-Seong Kim (SM'14)} received his Ph.D. degree in Electrical and Computer Engineering from Seoul National University, Seoul, Korea, in 2003. From 1994 to 2003, he worked as a full-time researcher at the ERC-ACI at Seoul National University. From March 2003 to February 2005, he served as a postdoctoral researcher at the Wireless Network Laboratory in the School of Electrical and Computer Engineering at Cornell University, NY. Between 2007 and 2009, he was a visiting professor in the Department of Computer Science at the University of California, Davis, CA. He served as Dean of IACF from 2019 to 2022. He is currently a Professor in the Department of IT Convergence Engineering at the School of Electronic Engineering, Kumoh National Institute of Technology, Gumi, South Korea. He is also the director of the KIT Convergence Research Institute and the ICT Convergence Research Center (ITRC 
+and NRF advanced research center program), supported by the Korean government at Kumoh National Institute of Technology, and the director of NSLab Co., Ltd. He is a senior member of IEEE and ACM. His primary research interests include real-time IoT and smart platforms, industrial wireless control networks, networked embedded systems, Fieldbus, metaverse, and blockchain. 
+\end{IEEEbiography}
+
+\end{document}
+

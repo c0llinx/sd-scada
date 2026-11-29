@@ -70,7 +70,11 @@ class SimEngine:
         >>> results = engine.run(duration_s=60.0, warmup_s=5.0)
     """
 
-    def __init__(self, config: Dict[str, Any], rng_seed: int) -> None:
+    def __init__(self, config: Optional[Dict[str, Any]] = None, rng_seed: Optional[int] = None) -> None:
+        if config is None:
+            config = {}
+        if rng_seed is None:
+            rng_seed = int(config.get("experiment", {}).get("seed", 42))
         self._config: Dict[str, Any] = config
         self._rng_seed: int = rng_seed
         self._rng: np.random.Generator = np.random.default_rng(rng_seed)

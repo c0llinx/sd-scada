@@ -19,11 +19,11 @@ generation, real trace loading, and workload profiling for software-defined
 SCADA simulation.
 """
 
-from sd_scada_workload.src.workload.task import Task, TaskPriority, TaskStatus
-from sd_scada_workload.src.workload.task_graph import TaskGraph, TaskGraphBuilder
-from sd_scada_workload.src.workload.workload_generator import WorkloadGenerator
-from sd_scada_workload.src.workload.real_trace_loader import TraceLoader
-from sd_scada_workload.src.workload.workload_profile import WorkloadProfile
+from src.workload.task import Task, TaskPriority, TaskStatus
+from src.workload.task_graph import TaskGraph, TaskGraphBuilder
+from src.workload.workload_generator import WorkloadGenerator
+from src.workload.real_trace_loader import TraceLoader
+from src.workload.workload_profile import WorkloadProfile
 
 __all__ = [
     "Task",

@@ -28,7 +28,7 @@ import numpy as np
 import pandas as pd
 from scipy import stats as sp_stats
 
-from sd_scada_workload.src.workload.task import Task
+from src.workload.task import Task
 
 
 class WorkloadProfile:

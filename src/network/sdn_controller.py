@@ -26,8 +26,8 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 
 import networkx as nx
 
-from sd_scada_workload.network.flow_table import FlowRule, FlowTable
-from sd_scada_workload.network.topology import Topology
+from src.network.flow_table import FlowRule, FlowTable
+from src.network.topology import Topology
 
 
 # QoS-to-weight mapping used by the weighted shortest-path computation.

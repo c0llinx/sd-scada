@@ -27,7 +27,7 @@ from typing import Any, Dict, List
 
 import pandas as pd
 
-from sd_scada_workload.src.workload.task import Task, TaskPriority, TaskStatus
+from src.workload.task import Task, TaskPriority, TaskStatus
 
 logger = logging.getLogger(__name__)
 

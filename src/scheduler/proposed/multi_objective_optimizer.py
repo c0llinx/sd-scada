@@ -380,7 +380,7 @@ class MultiObjectiveOptimizer:
         for _ in range(n_gen):
             # Select and clone.
             offspring = toolbox.select(pop, len(pop))
-            offspring = list(map(deap_tools.clone, offspring))
+            offspring = list(map(toolbox.clone, offspring))
 
             # Crossover.
             for child1, child2 in zip(offspring[::2], offspring[1::2]):
