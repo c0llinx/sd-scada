@@ -1,0 +1,463 @@
+\documentclass{article}
+\usepackage[letterpaper, margin=1in]{geometry}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{amsmath, amssymb}
+\usepackage{array}
+\usepackage{float}
+\usepackage{graphicx}
+\usepackage{titling}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{parskip}
+\usepackage{caption}
+\usepackage[article]{ragged2e}
+\usepackage[ruled,vlined,linesnumbered]{algorithm2e}
+\captionsetup[table]{skip=6pt}
+\graphicspath{{../DWDA_Revision/}{../DWDA_Revision/figures/}}
+
+\renewcommand\maketitlehooka{\null\mbox{}\vfill}
+\renewcommand\maketitlehookd{\vfill\null}
+\renewcommand{\thetable}{\Roman{table}}
+
+% ---------------- comment blocks: explicit labels, reviewer comment in italics ----------------
+\newcommand{\point}[2]{\bigskip\hrule\medskip\noindent{\bfseries Comment #1\ }{\itshape #2}\par}
+\newcommand{\reply}{\medskip\noindent\textbf{Reply}:\ }
+\newcommand{\action}{\medskip\noindent\textbf{Authors' Action:}\ }
+\newcommand{\location}[1]{\par\smallskip\noindent\textbf{Location:}\ #1\par}
+\newcommand{\reviewersection}[1]{\newpage\section*{#1}}
+
+% revision markup (same macros as the manuscript)
+\DeclareRobustCommand{\revised}[1]{\textcolor{blue}{#1}}
+\newcommand{\revdel}[1]{}
+\newcommand{\todo}[1]{\textcolor{red}{#1}}
+\newcommand{\nolabel}[1]{}
+\newenvironment{excerpt}{\begin{quote}\color{blue}\small}{\end{quote}}
+
+\newcommand\T{\rule{0pt}{2.5ex}}
+\newcommand\B{\rule[-1.3ex]{0pt}{0pt}}
+\hypersetup{colorlinks, linkcolor={blue!80!black}, citecolor={blue!80!black}, urlcolor={blue!80!black}}
+
+\title{Corrections based on the Reviewers' Comments about the Paper: \\
+A Dynamic Workload Distribution Algorithm Based on Software-Defined SCADA Systems\\ (Manuscript ID: IoT-67251-2026)}
+\author{}
+\date{}
+\begin{document}
+\maketitle
+\newpage
+\section*{To the Associate Editor and Reviewers}
+\justifying{The authors thank the Associate Editor and the two reviewers for their careful reading and for comments that exposed substantive problems in the submitted manuscript. Every comment is addressed below. Each comment is quoted in italics and numbered by reviewer (AE.$k$ for the Associate Editor, R1.$k$ for Reviewer~1, R2.$k$ for Reviewer~2, with R2.M$k$ and R2.m$k$ for its major and minor issues). It is followed by the reply, the action taken, the location of the change in the revised manuscript, and the revised passage in \textcolor{blue}{blue}, copied from the manuscript. All changes are marked in blue in the revised manuscript. Page numbers refer to the revised manuscript.}
+
+\justifying{\emph{Regenerated results.} All experimental results have been regenerated with a corrected simulator that applies identical physics and common random numbers to every scheduler (Section~IV-A), and all values of the submitted version are withdrawn. The new results are mixed and are reported as such. DWDA attains the lowest deadline miss ratio of eight schedulers in the nominal scenario, but it does not improve energy, mean latency or throughput. Several of its stages do not contribute measurably, and a learned DQN baseline is better in three of four workload scenarios. Table~\ref{tab:delta} lists the submitted headline values next to their revised counterparts.}
+
+\justifying{\emph{Corrected errors.} The off-topic Sections~IV-M--IV-Q have been removed. The inconsistency between Algorithm~1 and Eq.~(10) has been resolved by a defined aggregation, Eq.~(12). The sign of the PID error in Eqs.~(13)--(14) has been corrected. The energy accounting has been made consistent ($E=\bar{P}\,T$). The ``Time@500'' values, which had not been simulated, have been removed. The contradictory P99 and DMR values of Tables~III and~IX have been replaced by a single experiment. Fifteen citation and bibliography problems, including the swapped references~[21] and~[22], have been corrected. The keywords, the second author's surname, the byline and the journal header have been fixed.}
+
+\justifying{\emph{Withdrawn claims.} The following claims have been withdrawn: ``the first unified scheduling framework''; ``hard real-time'', ``deterministic'' and ``standards-compliant, deployable'' operation; the 36--81.5\,\% latency improvement; the 0.65\,\% deadline miss ratio; the 10--48\,\% energy savings; the maximum sustainable throughput; the $O(N^{1.09})$ scaling with 365~$\mu$s decisions at 500 nodes; the RL improvements of Table~IX; the attribution of the largest effects to partitioning and prediction; and first rank in every scenario.}
+
+\justifying{\emph{Added.} The revision adds a SCADA-specific system model (Section~III-B) and the implementation details of every stage (Sections~III-D--III-I). It adds a methodology with fairness rules, paired statistics and a learned DQN baseline (Section~IV-A), an ablation of each stage, a stateless-loop sensitivity and a dwell-time sensitivity (Sections~IV-C and IV-D), a validation of NSGA-II against exact Pareto fronts (Section~IV-E), a PID step-load test (Section~IV-F), PPO training inside the simulator (Section~IV-G), direct simulation at five scales with separate entity counts (Section~IV-H), and a limitations section (Section~IV-J).}
+
+\begin{table}[H]
+\centering
+\caption{Summary of major differences between the submitted and the revised manuscript.}
+\label{edited}
+\scalebox{.85}{
+\begin{tabular}{l|c|c}
+\hline\hline
+Paper Changes & Submitted Manuscript & Revised Manuscript\T\B\\ \hline\hline
+Number of Pages & 15 & 15 \T\B\\\hline
+Number of Figures & 12 (36 panels) & 8 (15 panels) \T\B\\\hline
+Number of Tables & 15 & 10 \T\B\\\hline
+Number of Equations & 23 & 18 \T\B\\\hline
+Number of Algorithms & 1 & 1 \T\B\\\hline
+Number of References & 43 & 55 \T\B\\\hline
+\hline
+\end{tabular}}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Headline values of the submitted manuscript and their revised counterparts (nominal Mixed CPS scenario, $n=16$, 30 paired seeds unless noted). The two columns come from different simulators and are not a before/after comparison of the same model.}
+\label{tab:delta}
+\scalebox{.70}{
+\begin{tabular}{lll}
+\toprule
+\textbf{Quantity} & \textbf{Submitted (withdrawn)} & \textbf{Revised} \\
+\midrule
+Mean / P99 latency, DWDA & 351.1 / 745.2~$\mu$s & 433.2 / 1331~$\mu$s (Table~IV) \\
+Latency improvement over baselines & 36--81.5\,\% & mean: 4.6\,\% \emph{higher} than DQN; P99 equal to DQN \\
+Deadline miss ratio, DWDA & 0.65\,\% & 6.46\,\% (lowest of eight schedulers) \\
+DMR at $2\times$ load & 15.21\,\% & 7.31\,\% (Fig.~3) \\
+Energy & 10--48\,\% savings; 1.05~mJ/task; 13.59~kJ & 8\,\% \emph{more} than every baseline; 195.2~W, 11.71~kJ over 60~s \\
+Throughput & 161.7 tasks/s max.\ sustainable & equal to offered load (174.0 tasks/s) for all schedulers \\
+P99 of DWDA vs.\ DWDA-RL & 745.2 (Table III) vs.\ 450 / 520~$\mu$s (Table IX) & 1331 vs.\ 1327~$\mu$s, not significant \\
+Scaling & $O(N^{1.09})$, 365.4~$\mu$s at 500 nodes (not simulated) & exponent 1.01; 2.15~s per period at 500 nodes (measured) \\
+Ablation & partitioning and LSTM most important & hysteresis and feedback loop; S1--S5 no DMR benefit \\
+Cross-scenario rank & 1.0 in all scenarios & 2.25 (DQN: 1.5) \\
+\bottomrule
+\end{tabular}}
+\end{table}
+\newpage
+\section*{To the Associate Editor}
+
+%% ---------------- AE.1
+\point{AE.1}{This manuscript studies dynamic workload distribution in software-defined SCADA environments, but several major issues remain: 1. The main contribution lies primarily in integrating multiple mature methods, while the SCADA-specific design and substantive algorithmic novelty are limited.}
+\reply The criticism is accepted. The seven components are established methods, and the revised manuscript says so explicitly rather than presenting them as algorithmic novelty. The contribution has been restated as three items: a placement model that captures what is specific to SCADA (stateful control loops whose relocation costs a state transfer, SIL-dependent safety zones, TSN traffic classes and firm deadlines); a two-timescale architecture with a migration rule that prices state transfer; and an evaluation that attributes the observed effect to individual stages. The evaluation now also tests the SCADA-specific claim directly. With stateful loops, DWDA has the lowest deadline miss ratio. When the same tasks are treated as stateless, EDF Global and the DQN dispatcher miss fewer deadlines than DWDA (Section~IV-D). The benefit of DWDA is therefore tied to the SCADA property that it models, and that limitation is stated.
+
+\action The contribution list of Section~I has been rewritten to separate adopted techniques from the contribution and to report the mixed findings. Section~II-E has been rewritten to position the work without a novelty claim for the components. Section~III-B (SCADA-specific system model) has been added, and Section~IV-D now includes the stateless-loop sensitivity. The revised contribution statement is reproduced below.
+\location{Section~I, contribution list (p.~2); Section~II-E (p.~3); Section~III-B (p.~3); Section~IV-D, last paragraph (p.~10).}
+\begin{excerpt}
+The individual techniques are established: LSTM forecasting, multilevel graph partitioning, NSGA-II, knee-point selection, hysteresis, PID control and PPO are adopted, not proposed. The contributions of this paper are the following:
+\begin{itemize}
+\item \textbf{A SCADA-specific placement model.} Section~III-B formulates workload distribution in SD-SCADA over \emph{task classes} with stateful control loops, SIL-dependent safety zones, TSN traffic classes and firm real-time deadlines. Because a relocated control loop must fetch its state, placement and migration cannot be treated as independent per-task decisions, as generic edge offloading does.
+\item \textbf{A two-timescale architecture with priced migration.} A slow loop (Stages~1--6, every 0.5~s) plans class placements under a latency, energy, balance and migration objective. Per-class hysteresis and a period-level budget on the summed state-transfer cost decide which placements change (Algorithm~1, Eqs.~(10)--(12)). A fast loop (Stage~7, every 0.1~s) applies PID frequency control with a deadline guard and overload spill-over.
+\item \textbf{A reproducible, attributable evaluation.} A discrete-event simulator with identical physics and common random numbers for all schedulers compares DWDA with seven baselines, among them a learned DQN dispatcher, on 30 paired seeds. Ablations attribute the effect to individual stages, NSGA-II is validated against exact Pareto fronts and the PID controller with a step-load test, the dependence on stateful loops and on workload dynamics is measured, and the control plane is timed up to 500 compute nodes.
+\end{itemize}
+The findings are mixed and are stated as such. DWDA attains the lowest deadline miss ratio of the eight schedulers (6.46\,\% against 7.03\,\% for the best baseline) at a P99 latency equal to the best baseline. Its mean latency is 4.6\,\% higher than that of the DQN dispatcher, and it uses 8\,\% more energy. The advantage comes from migration hysteresis and the fast feedback loop, and it disappears when control loops are stateless. Prediction, partitioning and NSGA-II do not reduce deadline misses in the evaluated setting. The RL variant does not improve on the knee point.
+\end{excerpt}
+
+%% ---------------- AE.2
+\point{AE.2}{2. The manuscript contains off-topic content, unclear relationships among different configurations, and inconsistencies in key experimental results, which undermine the credibility of the findings.}
+\reply All three problems have been corrected. (i)~\emph{Off-topic content:} Sections~IV-M--IV-Q (uncertainty-based triage, intrusion-detection metrics on SWaT, WADI and ToN-IoT, and operator staffing) are unrelated to workload distribution and have been removed entirely (details under R1.2). (ii)~\emph{Configurations:} the revised manuscript defines exactly one proposed scheme, DWDA with knee-point selection. DWDA-RL differs from it only in Stage~5, and the ablations replace one stage each. All configurations and baselines are evaluated in one experiment on the same 30 seeds and appear in the same tables (details under R2.M1). (iii)~\emph{Inconsistent results:} every result has been regenerated with a corrected simulator, and every number in Tables~IV--X is generated by a script from per-seed result files. Table~\ref{tab:delta} of this letter lists the withdrawn values.
+
+\action Sections~IV-M--IV-Q, old Eqs.~(18)--(23) and old Tables~XII--XV have been deleted. Section~IV-A now defines the configurations and states the methodology, and Sections~IV-B--IV-J report the regenerated results. The definition of the configurations is reproduced below.
+\location{Section~IV-A, paragraph ``Configurations'' (p.~8); Section~III-I (p.~7); Tables~IV--V (p.~9).}
+\begin{excerpt}
+\emph{Configurations.} \textbf{DWDA} is the proposed scheme (knee-point selection, no RL). \textbf{DWDA-RL} differs from it only in Stage~5 (Section~III-I). The ablations of Section~IV-D each replace one stage of DWDA by a neutral alternative. Unless stated otherwise all three are run on the same seeds as the baselines.
+\end{excerpt}
+
+%% ---------------- AE.3
+\point{AE.3}{3. The validation and implementation details of key modules such as NSGA-II, PID, and PPO are insufficient, and the current evidence does not adequately support the stronger claims regarding real-time performance and engineering readiness.}
+\reply The implementation details and validations have been added, and the stronger claims have been withdrawn. \emph{Details:} Sections~III-D--III-I now give every parameter of the LSTM, the partitioner, NSGA-II, the selection rule, the migration rule, the PID controller and the PPO agent, including training data, seeds and hyperparameters. \emph{Validation:} NSGA-II has been compared with exact Pareto fronts obtained by enumeration on 40 recorded sub-problems (Section~IV-E). The PID loop has been tested with a step load and five controller variants (Section~IV-F). PPO has been trained inside the simulator, and its outcome is reported (Section~IV-G). These validations produced negative findings that are stated in the manuscript: the knee point selects solutions with a 28\,\% worse worst-case latency ratio than the front contains, the integral and derivative terms of the PID do not help, and the PPO agent does not improve on the knee point. \emph{Claims:} ``hard real-time'', ``deterministic'', ``deployable foundation'' and ``standards-compliant'' have been withdrawn. The timing requirement is now defined as firm real-time, and Section~IV-J states the limitations.
+
+\action Sections~IV-E, IV-F and IV-G with Tables~VII--VIII and Figs.~5--7 have been added. Section~IV-J (Discussion and Limitations) has been added. The excerpts below give the NSGA-II validation result and the limitations.
+\location{Sections~III-D--III-I (pp.~4--7); Section~IV-E (pp.~10--11); Section~IV-F (p.~11); Section~IV-G (pp.~11--12); Section~IV-J (pp.~12--13).}
+\begin{excerpt}
+Table~VII and Fig.~5 show that the default setting ($P=40$, $G_{\max}=30$) recovers 97.2\,\% of the exact hypervolume on average (89.5\,\% in the worst instance) and 67\,\% of the exact Pareto solutions, in 15.8~ms per sub-problem. Doubling the population to 80 raises the hypervolume ratio to 99.7\,\% and the coverage to 96\,\% at 2.2 times the cost, whereas doubling the generations at $P=40$ adds almost nothing. NSGA-II therefore approximates the exact front closely, and the population size, not the number of generations, limits its accuracy.
+\end{excerpt}
+\begin{excerpt}
+\emph{Firm, not hard, real time.} DWDA provides no schedulability guarantee, and the DMR it achieves is far from what hard real-time control requires. The submitted manuscript's use of ``hard real-time'' and ``deterministic'' is withdrawn. DWDA targets supervisory and firm real-time functions; hard real-time loops remain on dedicated controllers.
+
+\emph{Not all stages are justified.} In the evaluated regime, where the foreground load is small and latency is governed by placement, prediction, partitioning, filtering and NSGA-II with knee-point selection do not reduce deadline misses, and the RL variant does not improve on the knee point. These stages may matter with heavier foreground load or other selection rules, which was not shown.
+\end{excerpt}
+
+%% ---------------- AE.4
+\point{AE.4}{In addition, I agree with Reviewer 1 that the irrelevant content should be removed and that the experimental results and references should be thoroughly checked. Overall, the manuscript should be resubmitted.}
+\reply The irrelevant sections have been removed (R1.2 and R1.7). All results have been regenerated, and every number in the text has been checked against the per-seed result files. All references have been checked against the publisher records: two citations were swapped, nine were attached to statements that the cited work does not support, three entries could not be confirmed and were removed, and one entry listed its first author twice (R1.6). The revised manuscript is submitted for a new review, as recommended.
+
+\action Section~IV has been rewritten, the reference list has been corrected, and a reproducibility statement has been added to Section~IV-A. The opening of the revised Section~IV is reproduced below.
+\location{Section~IV, opening paragraph (p.~8); Section~IV-A, paragraph ``Reproducibility'' (p.~9); reference list.}
+\begin{excerpt}
+This section evaluates DWDA in a discrete-event simulator. It answers five questions: (RQ1)~how DWDA compares with seven baseline schedulers in latency, deadline misses and energy; (RQ2)~how the results change with load and workload dynamics; (RQ3)~which of the seven stages are responsible for the observed effect; (RQ4)~whether NSGA-II and the PID controller do what Section~III claims; and (RQ5)~how the control plane scales. All results were regenerated for this revision with a corrected simulator, and the values of the submitted version are withdrawn.
+\end{excerpt}
+\newpage
+\section*{To Reviewer \#1}
+\justifying{The authors thank Reviewer~\#1 for a critical and precise review, which identified the unrelated sections, the citation errors and the inconsistency between Algorithm~1 and Eq.~(10).}
+
+%% ---------------- R1.0
+\point{R1.0 (summary)}{This paper studies the problem of dynamic workload distribution in software-defined SCADA environments, which has certain practical significance. The authors combine LSTM prediction, graph partitioning, candidate filtering, NSGA-II, multi-objective solution selection, migration hysteresis, PID, and optional PPO into a seven-stage scheduling framework. However, all of these components are mature methods, and the current manuscript mainly reflects system integration rather than substantive algorithmic innovation. The paper contains multiple errors, including sections that are completely unrelated to the paper and incorrect citations. The authors’ lack of care has led me to have doubts about the paper.}
+\reply The authors thank the reviewer and accept the criticism. The manuscript no longer presents the integration of mature methods as algorithmic innovation, and the unrelated sections and incorrect citations have been removed or corrected. Every result has been regenerated and checked. The individual concerns are answered in R1.1--R1.8.
+
+\action Section~II-E has been rewritten to state that the components are adopted and to define the contribution as the SCADA-specific combination and its attributable evaluation. The revised positioning is reproduced below.
+\location{Section~II-E (p.~3).}
+\begin{excerpt}
+DWDA does not introduce a new optimizer, predictor or controller: LSTM forecasting, multilevel partitioning, NSGA-II, knee-point selection, hysteresis and PID control are adopted components. The work addresses a gap in how these components are combined for SD-SCADA. The edge schedulers above place independent, stateless tasks with best-effort objectives, whereas an SD-SCADA control plane must place \emph{stateful} control loops whose relocation costs a state transfer, respect SIL-dependent safety zones and TSN traffic classes, and avoid placement oscillation that would repeatedly interrupt control. The contribution is a two-timescale placement architecture that makes these SCADA constraints explicit (Section~III-B), a migration rule that prices state transfer, and an evaluation that identifies which stages are responsible for the observed effect and which are not (Section~IV). No claim is made that DWDA is the first unified framework of this kind.
+\end{excerpt}
+
+%% ---------------- R1.1
+\point{R1.1}{1.Algorithm 1 determines whether to adopt the new solution based on whether the migration cost is below a threshold, whereas Eq. (10) determines migration based on whether the performance improvement exceeds 15\%. How are the Cmig(t) values of individual tasks aggregated into MIGRATIONCOST($\Delta$S) in Algorithm 1?}
+\reply The submitted Algorithm~1 and Eq.~(10) described two different rules, and the aggregation of $C_{\mathrm{mig}}(t)$ into \textsc{MigrationCost}$(\Delta S)$ was not defined. They are now one rule that acts at two levels. Eq.~(10) is a per-class admission test (relative improvement above $\eta=15$\,\%, cooldown expired). The admitted classes are ordered by net benefit, and their costs $C_{\mathrm{mig}}(t)$ of Eq.~(11) are summed until the period budget $\theta_{\mathrm{mig}}=1$ or the cap $M_{\max}=5$ is reached (new Eq.~(12)). A class whose incumbent node has become infeasible bypasses the threshold but still counts against the budget. The simulator implements exactly this rule, and the ablation shows its effect: without it, migrations rise from 15 to 1092 per minute and the deadline miss ratio from 6.46\,\% to 8.54\,\%.
+
+\action Stage~6 of Algorithm~1 has been rewritten as a per-class loop that applies Eq.~(10) and the budget of Eq.~(12). Eq.~(10) is now expressed through $\Delta C(t)$. Eq.~(11) includes the fixed set-up and propagation terms, and Eq.~(12) has been added. The paragraph that defines the aggregation is reproduced below.
+\location{Section~III-C, Algorithm~1, Stage~6 (p.~5); Section~III-F, Eqs.~(10)--(12) (p.~6); Section~IV-D, Table~VI (p.~10).}
+\begin{excerpt}
+\revised{Equations~(10) and~(11) act at two levels, which resolves the inconsistency of the submitted Algorithm~1. Equation~(10) is a per-class admission test. The per-class costs are then aggregated additively over the set $\mathcal{M}_a$ of approved migrations, and the period-level budget}
+\begin{equation}
+\revised{\textsc{MigrationCost}(\Delta S)=\sum_{t\in\mathcal{M}_a} C_{\mathrm{mig}}(t) \leq \theta_{\mathrm{mig}},}
+\tag{12}
+\end{equation}
+\revised{with $\theta_{\mathrm{mig}}=1$, together with the cap $|\mathcal{M}_a|\leq M_{\max}=5$, bounds the transient disruption of one period. Candidates are admitted greedily in decreasing order of net benefit $\Delta C(t)-C_{\mathrm{mig}}(t)$, where $\Delta C(t)$ is the relative improvement of Equation~(10). A class whose incumbent node has become infeasible (Equation~6) bypasses $\eta$ and the cooldown but still counts against the budget. While its state is transferred, the tasks of a migrating class are held at the ingress switch, so the simulator charges the transfer time to the tasks that arrive during it.}
+\end{excerpt}
+
+%% ---------------- R1.2
+\point{R1.2}{2.Sections M–Q appear to be unrelated to this paper. Sections M–Q are disconnected from the paper’s stated problem, proposed DWDA pipeline, system model, and experimental setup. Please explain the significance of these sections.}
+\reply The reviewer is right: Sections~IV-M--IV-Q have no connection to the problem, the pipeline, the system model or the experiments of this paper. They treat the sensitivity of an uncertainty threshold for routing intrusion-detection events to manual review, the resulting operator workload, a binormal ROC sweep and staffing guidance, using CNN and LSTM detectors on SWaT, WADI and ToN-IoT. They have no significance for DWDA and were included in error.
+
+\action Sections~IV-M (Sensitivity Analysis of the Uncertainty Threshold Tau), IV-N (Workload and Response Time as Functions of Tau), IV-O (Baseline Operating Point), IV-P (Sensitivity Sweep) and IV-Q (Operational Interpretation and Tuning Guidance) have been deleted, together with old Eqs.~(18)--(23) and old Tables~XII--XV. No revised passage exists because the material was removed.
+\location{Submitted manuscript, Sections~IV-M--IV-Q (pp.~12--13); deleted, with no counterpart in the revised manuscript.}
+
+%% ---------------- R1.3
+\point{R1.3}{3.The algorithm appears more like an application of general edge-computing task scheduling to IoT. How does it demonstrate specificity to SCADA or industrial control?}
+\reply In the submitted version the specificity was asserted but not shown. The revision makes it explicit in the model and tests it. The model has four SCADA-specific elements. (i)~Control loops are stateful (24, 12 and 32~KB of loop state for Control, Actuate and Process): executing a task away from its loop's state requires a state fetch, so DWDA places task classes and prices migration. (ii)~Classes with SIL~$\geq3$ are confined to their zone, mirroring IEC~62443 zoning. (iii)~TSN traffic classes follow the SIL. (iv)~Deadlines are end-to-end and firm. Generic edge schedulers treat tasks as independent and stateless. The stateless sensitivity run shows that this distinction decides the outcome: when state fetches are disabled, EDF Global (5.41\,\%) and DQN (5.91\,\%) miss fewer deadlines than DWDA (6.37\,\%); with stateful loops DWDA has the lowest deadline miss ratio. For stateless edge workloads, DWDA has no advantage, and the manuscript says so.
+
+\action Section~III-B (SCADA-Specific System Model) has been added. Section~II-B now states that the cited edge schedulers treat tasks as stateless, and Section~IV-D reports the stateless sensitivity run. The SCADA constraints are reproduced below.
+\location{Section~III-B, paragraphs ``Task classes'' and ``SCADA constraints'' (p.~3); Section~II-B, last sentence (p.~2); Section~IV-D, last paragraph (p.~10).}
+\begin{excerpt}
+\emph{SCADA constraints.} Three properties distinguish the problem from generic edge offloading. (i)~\emph{Stateful control loops}: \emph{Control}, \emph{Actuate} and \emph{Process} tasks carry loop state (integrator, interlock and filter state of 24, 12 and 32~KB). When a task executes on a node other than the one holding the latest state of its loop, the state is fetched first, which costs $25~\mu$s plus the transfer and propagation time. Placement decisions therefore change latency not only through the chosen node but also through every relocation. (ii)~\emph{Safety zones}: classes with SIL~$\geq3$ must execute inside their own zone (an edge node of the zone or the zone's fog node), mirroring the zone-and-conduit segmentation of IEC~62443. (iii)~\emph{TSN traffic classes}: SIL~$\geq3$ traffic uses the IEEE~802.1Qbv express class and all other traffic the best-effort class, independently of the scheduler.
+\end{excerpt}
+\begin{excerpt}
+Stateful control loops are the SCADA-specific factor behind these results. In a sensitivity run with state fetches disabled (10 seeds), i.e., treating all tasks as stateless as generic edge schedulers do, EDF Global (5.41\,\%) and DQN (5.91\,\%) miss fewer deadlines than DWDA (6.37\,\%), and DWDA's own DMR hardly changes. The per-task dispatchers win when moving a task is free. DWDA wins when moving a control loop costs a state transfer, which is the case its class-level placement and migration control are designed for.
+\end{excerpt}
+
+%% ---------------- R1.4
+\point{R1.4}{4.The manuscript uses the term “hard real-time,” but its best deadline miss ratio is still 0.65\%, and it reaches 15.21\% under overload. It would be more accurate to change this to “soft/firm real-time.”}
+\reply The reviewer is correct, and the revised results make the point stronger: the deadline miss ratio of DWDA is 6.46\,\% at nominal load and 7.31\,\% at twice the load, far from what hard real-time control requires. ``Hard real-time'' has been replaced by firm real-time, defined as in~[47]: a late result has no value, misses are measured rather than excluded, and no schedulability guarantee is given. ``Deterministic'' performance claims have been withdrawn for the same reason.
+
+\action The definition has been added to Section~III-B, and the terminology has been revised in the abstract, the Introduction, Section~III, the index terms (``firm real-time scheduling'') and Section~IV-J. The definition is reproduced below.
+\location{Abstract; Index Terms; Section~I (p.~1); Section~III-B, paragraph ``Timing requirement'' (p.~3); Section~IV-J (p.~13).}
+\begin{excerpt}
+\emph{Timing requirement.} A deadline miss degrades control quality but does not by itself cause a hazard, which is handled by the safety instrumented function. The requirement is therefore \emph{firm} real-time in the sense of~[47]: a late result has no value and is counted as a miss, and performance is measured by the deadline miss ratio (DMR) rather than guaranteed. DWDA does not provide a schedulability guarantee; hard real-time loops that require one remain on dedicated PLCs.
+\end{excerpt}
+
+%% ---------------- R1.5
+\point{R1.5}{5.Table III and Table IX report different P99 results, but no specific explanation is provided for the difference. Which one is the final result?}
+\reply Neither value is retained. The P99 latencies of the submitted Tables~III (745.2~$\mu$s) and~IX (450 and 520~$\mu$s) are inconsistent and cannot be reconciled, so both tables have been withdrawn. In the revision, DWDA, DWDA-RL and all baselines are evaluated in one experiment on the same 30 seeds and the same workload, and Table~IV contains the final results. The P99 latency is 1331~$\mu$s for DWDA and 1327~$\mu$s for DWDA-RL, a difference that is not statistically significant ($p=0.36$).
+
+\action The submitted Tables~III--V and~IX have been replaced by Tables~IV (all metrics, all configurations) and~V (paired statistics). Section~IV-G reports the DWDA-RL result. Table~IV is reproduced below.
+\location{Section~IV-B, Tables~IV and~V (p.~9); Section~IV-G (pp.~11--12).}
+\begin{table}[H]
+  \centering
+  \color{blue}
+  \caption*{\textbf{Manuscript Table IV.} \color{blue}Nominal performance (Mixed CPS, $n=16$, load 1.0, 30 seeds): mean $\pm$ 95\,\% CI. Latency in $\mu$s, DMR in \%, power in W. Best value in bold.}
+          \scalebox{0.70}{
+  \begin{tabular}{lrrrrrrr}
+    \toprule
+    \textbf{Scheduler} & \textbf{Mean} & \textbf{P50} & \textbf{P99} & \textbf{P99.9} & \textbf{DMR} & \textbf{Crit.\ DMR} & \textbf{Power} \\
+    \midrule
+    DWDA & 433$\pm$2 & 364 & 1331$\pm$18 & 2274 & 6.46$\pm$0.13 & \textbf{6.83} & 195.2 \\
+DWDA-RL & 433$\pm$2 & 365 & \textbf{1327$\pm$18} & 2306 & \textbf{6.45$\pm$0.14} & 6.85 & 195.3 \\
+EDF Global & 427$\pm$2 & 364 & 1385$\pm$8 & \textbf{1979} & 9.04$\pm$0.13 & 10.91 & 180.7 \\
+Least Loaded & 806$\pm$4 & 693 & 1919$\pm$10 & 2345 & 52.64$\pm$0.50 & 58.09 & \textbf{180.7} \\
+K8s HPA & 869$\pm$3 & 747 & 2194$\pm$15 & 3044 & 58.25$\pm$0.28 & 63.43 & 180.7 \\
+DQN Sched. & \textbf{414$\pm$2} & \textbf{360} & 1328$\pm$12 & 2060 & 7.03$\pm$0.12 & 8.16 & 180.7 \\
+Round Robin & 852$\pm$2 & 739 & 2156$\pm$10 & 3023 & 57.25$\pm$0.25 & 62.84 & 180.7 \\
+Static Part. & 686$\pm$2 & 559 & 1995$\pm$13 & 2883 & 37.17$\pm$0.21 & 39.84 & 180.7 \\
+Trad.\ SCADA & 499$\pm$2 & 404 & 1492$\pm$8 & 2105 & 13.16$\pm$0.13 & 17.04 & 180.7 \\
+    \bottomrule
+  \end{tabular}}
+\end{table}
+
+%% ---------------- R1.6
+\point{R1.6}{6.Please verify whether the citations are correct, such as references [21] and [22].}
+\reply Both citations were wrong; the two references were swapped. Reference~[21] (Wang et al., an improved NSGA-II with Q-learning for workflow scheduling) was cited for METIS-style multilevel partitioning, and reference~[22] (Sanders and Seemaier, distributed deep multilevel graph partitioning) for NSGA-II. Prompted by this comment, every reference was checked against its publisher or arXiv record. Table~\ref{tab:refs} of this letter lists all problems found and their corrections. Three entries whose bibliographic records could not be confirmed have been removed rather than kept unverified, and 15 references required by the revision have been added (PPO, DQN, LSTM, knee points, hypervolume, firm real-time, queueing, fairness index, DVFS, the ondemand governor, IEEE~802.1Qbv, IEC~61508, IEC~62443-2-1, Kubernetes HPA, SimPy).
+
+\action All citations in Sections~I and~II have been corrected as listed in Table~\ref{tab:refs}. The revised paragraph containing the former references~[21] and~[22] is reproduced below.
+\location{Section~I (pp.~1--2); Section~II-A--II-D (pp.~2--3); reference list (pp.~13--14).}
+\begin{table}[H]
+\centering
+\caption{Citation and bibliography corrections (old and new reference numbers).}
+\label{tab:refs}
+\scalebox{.74}{
+\begin{tabular}{llp{8.2cm}p{5.6cm}}
+\toprule
+\textbf{Old} & \textbf{New} & \textbf{Problem} & \textbf{Correction} \\
+\midrule
+{[21]} & [30] & NSGA-II with Q-learning, cited for METIS-style multilevel partitioning (swapped with [22]) & cited for NSGA-II variants (Section II-C) \\
+{[22]} & [28] & multilevel graph partitioning, cited for NSGA-II convergence (swapped with [21]) & cited for multilevel partitioning (Section II-C) \\
+{[20]} & [31] & NSGA-II with deep RL for manufacturing, cited for communication locality & cited for RL-driven NSGA-II (Section II-C) \\
+{[23]} & [26] & edge-oriented partitioning of dynamic graphs, cited for RL with evolutionary optimization & cited for locality-oriented partitioning (Section II-C) \\
+{[2]} & [10] & IDS for IoT-SCADA traffic, cited for limitations of SCADA architectures & cited for traffic classification and intrusion detection (Section I) \\
+{[8]} & [11] & encrypted SCADA traffic classification, cited for static workload distribution & cited for traffic classification (Section I) \\
+{[9]} & [12] & encoded SCADA traffic classification, cited for static workload distribution & cited for traffic classification (Section I) \\
+{[28]} & [9] & SD-TSN scheduling, cited for PSO-based security-aware scheduling & cited for deterministic SD-TSN transport (Sections I, II-A) \\
+{[33]} & [21] & TSN guard-band compression and preemption, cited for PSO-based security-aware scheduling & cited for TSN frame preemption (Section II-A) \\
+{[34]} & [41] & AI-augmented workflow scheduling, cited for limitations of orchestration in safety-critical OT & described as an AI-augmented edge-cloud scheduler (Section II-D) \\
+{[11]} & [14] & industrial cloud-edge offloading, cited for reactive autoscaling & cited for industrial cloud-edge offloading (Sections I, II-B) \\
+{[29]} & [43] & first author listed twice & author list and report number corrected \\
+{[16]} & -- & record (title, venue) could not be confirmed & removed; SD-TSN statements cite [7], [8], [9] \\
+{[30]} & -- & record could not be confirmed & removed; the IEC 62443-2-1:2024 standard is cited directly \\
+{[40]} & -- & page field copied from another entry; record could not be confirmed & removed \\
+\bottomrule
+\end{tabular}}
+\end{table}
+\begin{excerpt}
+Communication locality determines latency and scalability in distributed systems, and lightweight edge-oriented partitioning has been proposed for dynamic graphs~[26]. Multilevel graph partitioning (coarsening, initial partitioning and refinement), introduced by METIS~[27] and extended to distributed deep multilevel partitioning~[28], minimizes the edge cut under a balance constraint. For scheduling under competing objectives, NSGA-II~[29] and its variants are widely used; recent variants combine NSGA-II with Q-learning for large-scale heterogeneous multi-workflow scheduling~[30] and with deep reinforcement learning for manufacturing scheduling~[31], and reinforcement learning is surveyed as a workflow scheduler for cloud and edge environments in~[32]. Knee-point selection on a Pareto front~[33] provides a compromise solution without explicit objective weights.
+\end{excerpt}
+
+%% ---------------- R1.7
+\point{R1.7}{7.Remove the irrelevant sections and thoroughly verify all data.}
+\reply The irrelevant sections have been removed (R1.2). All data have been regenerated with a corrected simulator. Every scheduler runs on identical physics and the same random numbers, the learned components are trained on seeds disjoint from the evaluation seeds, and every number in Tables~IV--X is generated by a script from the per-seed result files. The numbers in the text were checked against the same files. Several submitted values could not be supported and have been withdrawn; Table~\ref{tab:delta} of this letter lists the headline values and their revised counterparts.
+
+\action Section~IV has been rewritten. Section~IV-A states the simulator, the fairness rules, the topology, the workload, the baselines, the statistics and the reproducibility provisions. The simulator description is reproduced below.
+\location{Section~IV-A (pp.~8--9); Sections~IV-B--IV-J (pp.~9--13).}
+\begin{excerpt}
+\emph{Simulator.} The evaluation uses a SimPy~[52] discrete-event simulator with microsecond time resolution. Four rules make the comparison fair. (i)~Every scheduler runs on identical physics: topology, link delays, TSN class waits, background interference, execution-time distributions and telemetry staleness are the same, and no plant parameter depends on the scheduler. (ii)~Common random numbers: for a given seed, the background-load trace, the arrival trace and every per-task random draw are generated before the run, so all schedulers face exactly the same workload and the comparisons are paired. (iii)~The predictor sees only past telemetry. (iv)~Learned components (LSTM, PPO, DQN) are trained on seeds disjoint from the evaluation seeds and frozen during evaluation. Each run lasts 70~s of simulated time, of which the first 10~s are a warm-up excluded from all metrics. The main comparison uses 30 seeds (1000--1029); every reported energy value is the integral of power over the 60-s evaluation window. Means are reported with 95\,\% Student-$t$ confidence intervals over seeds.
+\end{excerpt}
+
+%% ---------------- R1.8
+\point{R1.8}{8.The experimental section does not provide advanced validation of NSGA-II or PID feedback.}
+\reply Both validations have been added. \emph{NSGA-II} has been compared with the exact Pareto front, obtained by enumeration, on 40 sub-problems recorded during a run, and with seven population and generation settings. The default setting recovers 97.2\,\% of the exact hypervolume and 67\,\% of the exact Pareto solutions; the population size, not the number of generations, limits accuracy. On the same fronts the knee point turns out to be a poor rule for deadlines, which explains why NSGA-II does not reduce deadline misses in the ablation. \emph{PID feedback} has been tested with a step load (1.0$\rightarrow$1.8$\rightarrow$1.0) against a PID without anti-windup, PI, P and no feedback, with a gain sensitivity. The results are reported as found: Stage~7 reduces misses, and anti-windup matters, but the integral and derivative terms do not help. The submitted error sign of the PID was also corrected (Eqs.~(13)--(14)).
+
+\action Section~IV-E with Table~VII and Fig.~5, and Section~IV-F with Table~VIII and Fig.~6 have been added. The PID findings and the step-test table are reproduced below; the NSGA-II result is reproduced under AE.3.
+\location{Section~IV-E, Table~VII, Fig.~5 (pp.~10--11); Section~IV-F, Table~VIII, Fig.~6 (p.~11); Section~III-F, Eqs.~(13)--(14) (pp.~6--7).}
+\begin{excerpt}
+Stage~7 reduces deadline misses. Over the whole run, the DMR falls from 8.11\,\% without feedback to 6.95\,\% with the proposed PID, and during the surge from 8.29\,\% to 7.44\,\%, at 0.88~kJ more energy. Three results qualify this. First, the gain does not come from tighter utilization tracking: the distance from the 0.70 target is 0.15--0.22 for every variant, because five discrete frequency levels and the deadline guard leave little actuation range. It comes from the deadline guard and the spill-over. Second, anti-windup matters: without it, the surge DMR rises to 8.79\,\% and stays higher after the surge (6.94\,\% against 6.64\,\%). Third, the integral and derivative terms do not help on this plant. The P-only controller has the lowest DMR (6.55\,\% overall, 6.88\,\% during the surge), because the integral term accumulates the negative error of lightly loaded nodes and keeps their frequency low. Halving all gains raises the overall DMR to 7.34\,\% and doubling them gives 6.88\,\%. The gains were not retuned after these results; the P-only result indicates that a simpler controller would suffice.
+\end{excerpt}
+\begin{table}[H]
+  \centering
+  \color{blue}
+  \caption*{\textbf{Manuscript Table VIII.} \color{blue}Step-load test of Stage~7 (load 1.0$\rightarrow$1.8$\rightarrow$1.0 at 25 and 45~s, 10 seeds): mean $|\rho_r-0.70|$ over edge and fog nodes, DMR (\%) and energy (kJ, 60~s) before (10--25~s), during (25--45~s) and after (45--70~s) the surge.}
+    \scalebox{0.66}{
+  \begin{tabular}{lrrrrrrr}
+    \toprule
+    & \multicolumn{3}{c}{\textbf{$|\rho-0.70|$}} & \multicolumn{3}{c}{\textbf{DMR}} & \\
+    \cmidrule(lr){2-4}\cmidrule(lr){5-7}
+    \textbf{Controller} & \textbf{before} & \textbf{surge} & \textbf{after} & \textbf{before} & \textbf{surge} & \textbf{after} & \textbf{Energy} \\
+    \midrule
+    PID (proposed) & 0.205 & 0.156 & 0.212 & 6.31 & 7.44 & 6.64 & 11.95 \\
+PID w/o anti-windup & 0.213 & 0.173 & 0.221 & 6.47 & 8.79 & 6.94 & 11.80 \\
+PI & 0.208 & 0.160 & 0.214 & 6.38 & 7.87 & 6.76 & 11.94 \\
+P & 0.205 & 0.157 & 0.212 & 6.19 & 6.88 & 6.29 & 12.00 \\
+ondemand (no Stage-7 feedback) & 0.198 & 0.146 & 0.205 & 8.08 & 8.29 & 7.91 & 11.07 \\
+\midrule
+EDF Global (reference) & 0.198 & 0.146 & 0.205 & 8.50 & 9.87 & 10.17 & 11.07 \\
+    \bottomrule
+  \end{tabular}}
+\end{table}
+\newpage
+\section*{To Reviewer \#2}
+\justifying{The authors thank Reviewer~\#2 for a detailed review, in particular for the energy, scale and configuration inconsistencies, which the authors had not detected.}
+
+%% ---------------- R2.0
+\point{R2.0 (summary)}{1. Summary\\
+This paper presents a Dynamic Workload Distribution Algorithm (DWDA) for software-defined SCADA systems. The framework combines LSTM-based workload prediction, METIS-inspired graph partitioning, constraint-based candidate filtering, NSGA-II multi-objective optimization, knee-point selection, hysteresis-based migration, and PID feedback control, with an optional PPO-based enhancement.\\
+The paper addresses dynamic workload orchestration across heterogeneous edge resources under latency, energy, load-balance, and migration constraints. The evaluation is conducted using a SimPy-based discrete-event simulator over multiple Physical-AI workloads and compares DWDA with seven baseline schedulers. The reported results include 351.1 $\mu$s mean latency, 745.2 $\mu$s P99 latency, 0.65\% deadline miss ratio, 161.7 tasks/s maximum sustainable throughput, and near-linear scheduling-time scaling.\\
+The overall pipeline is technically coherent and the evaluation is broader than that of many scheduling papers. However, several substantial issues remain. Most importantly, the manuscript contains multiple sections unrelated to the workload-distribution problem, some reported energy and scalability results are internally inconsistent, the relationship among the proposed, RL, and non-RL configurations is unclear, and several claims regarding determinism, real-time guarantees, deployment readiness, and standards compliance are stronger than what the simulation-based evidence supports.}
+\reply The authors thank the reviewer for the accurate summary. The quantitative results quoted in it (351.1~$\mu$s mean and 745.2~$\mu$s P99 latency, 0.65\,\% DMR, 161.7~tasks/s and near-linear scaling) belong to the submitted version and have been withdrawn and replaced by regenerated results. The four concerns listed at the end of the summary (unrelated sections, inconsistent energy and scale results, unclear configurations, and overstated claims) are addressed in R2.M1--R2.M5.
+
+\action The abstract has been rewritten to report the regenerated results, including the unfavorable ones, and to describe the timing requirement as firm. The revised abstract is reproduced below.
+\location{Abstract (p.~1).}
+\begin{excerpt}
+Supervisory control and data acquisition (SCADA) systems are moving to software-defined architectures in which control functions run on shared edge and fog nodes. Placing these functions is not generic edge offloading: control loops are stateful, safety-critical functions are confined to their zone, and deadlines are firm. This paper presents a dynamic workload distribution algorithm (DWDA) for software-defined SCADA that places task classes in two loops. A slow loop combines long short-term memory (LSTM) load prediction, multilevel graph partitioning, constraint filtering, NSGA-II optimization with knee-point selection, and migration hysteresis that prices state transfer. A fast loop applies proportional-integral-derivative (PID) frequency control with a deadline guard and overload spill-over. A discrete-event simulator with identical physics and common random numbers compares DWDA with seven baselines, including earliest-deadline-first, Kubernetes autoscaling and a learned deep Q-network (DQN) dispatcher, over 30 paired seeds. In the nominal scenario, DWDA attains the lowest deadline miss ratio (6.46\,\% against 7.03\,\% for the best baseline, $p<10^{-8}$) and the lowest critical miss ratio at a P99 latency equal to the best baseline, but at a 4.6\,\% higher mean latency and 8\,\% more energy. Ablations attribute the gain to migration hysteresis and the fast feedback loop. Prediction, partitioning and NSGA-II do not reduce deadline misses in this setting, and an optional reinforcement-learning variant brings no improvement. The advantage disappears when control loops are stateless, and the DQN dispatcher misses fewer deadlines in the three other workload scenarios. NSGA-II recovers 97\,\% of the exact Pareto hypervolume, and the control loop scales linearly, meeting its 0.5-s period up to 64 nodes.
+\end{excerpt}
+
+%% ---------------- R2.S
+\point{R2.S (strengths)}{2. Strengths\\
+1)The paper integrates several established scheduling components into a reasonably coherent SD-SCADA workload-management pipeline rather than relying on a single black-box policy.\\
+2)The formulation jointly considers latency, energy, load balance, and migration cost, and explicitly includes hard feasibility filtering before multi-objective optimization.\\
+3)The evaluation considers multiple latency percentiles, deadline misses, throughput, energy, scalability, ablation, cross-scenario behavior, and statistical significance.\\
+4)The manuscript reports 30 independent trials, confidence intervals, significance tests, and effect sizes, which is a stronger statistical treatment than is commonly seen in simulation-only scheduling work.}
+\reply The authors thank the reviewer. The statistical treatment has been kept and strengthened. Because all schedulers now share the random numbers of a seed, every comparison is a paired test over 30 seeds, Holm-corrected over the seven baselines and confirmed by a Wilcoxon test. The effect size is the paired $d_z$. Pairing removes the seed-to-seed variance of the workload, so $d_z$ is large for consistent differences, and the number of seeds on which DWDA wins is therefore reported as well. This also explains the unusually large Cohen's $d$ of the submitted Table~XI, which has been withdrawn.
+
+\action The statistics paragraph has been added to Section~IV-A, and Table~V reports the paired comparison. The paragraph is reproduced below.
+\location{Section~IV-A, paragraph ``Statistics'' (p.~9); Table~V (p.~9).}
+\begin{excerpt}
+\emph{Statistics.} Because all schedulers share the random numbers of a seed, each comparison is a paired test over 30 seeds: a paired $t$-test with Holm correction over the seven baselines, confirmed by a Wilcoxon signed-rank test. The effect size is Cohen's $d_z$ (mean paired difference divided by its standard deviation). Pairing removes the seed-to-seed variance of the workload, which makes $d_z$ large for consistent differences. The number of seeds on which DWDA wins is therefore also reported.
+\end{excerpt}
+
+%% ---------------- R2.M1
+\point{R2.M1}{1)Sections IV-M–IV-Q abruptly introduce uncertainty-based manual review, CNN/LSTM intrusion detection, OOD detection, AUROC, SWaT/WADI/ToN-IoT datasets, and operator staffing. These topics are disconnected from DWDA workload scheduling and from the rest of the experimental methodology. The relationship among the main proposed configuration, the RL-enhanced version, and the non-RL version is unclear.}
+\reply Both issues have been addressed. The unrelated Sections~IV-M--IV-Q have been removed (details under R1.2). The configurations are now defined unambiguously. \emph{DWDA} is the proposed scheme (Stages~1--7 with knee-point selection). \emph{DWDA-RL} replaces only the knee point of Stage~5 by PPO-chosen weights. The \emph{ablations} each replace one stage of DWDA. The label ``SD-SCADA (proposed)'' of the submitted tables no longer denotes the scheme. All configurations run on the same 30 seeds and appear side by side in Tables~IV--VI. The relationship is also now quantified: DWDA-RL is indistinguishable from DWDA (DMR difference $-0.01$~pp, $p=0.67$).
+
+\action Section~III-I has been rewritten to define DWDA-RL relative to DWDA, and Section~IV-A defines all configurations (the latter is reproduced under AE.2). The definition in Section~III-I is reproduced below.
+\location{Section~III-I (p.~7); Section~IV-A, paragraph ``Configurations'' (p.~8); Tables~IV--VI (pp.~9--10).}
+\begin{excerpt}
+DWDA-RL is an optional variant that replaces the knee point of Stage~5 by Equation~(9) with weights chosen by a Proximal Policy Optimization (PPO) agent~[51]. All other stages are identical to DWDA, so DWDA (knee point, no RL) and DWDA-RL differ in exactly one component. ``DWDA'' without qualifier denotes the knee-point configuration, which is the proposed scheme. The submitted version also used the label ``SD-SCADA'' for the proposed scheme; that label now refers only to the architecture.
+\end{excerpt}
+
+%% ---------------- R2.M2
+\point{R2.M2}{2)2) Tables III through V present the key results for "SD-SCADA (proposed scheme)," including a P99 latency of 745.2 $\mu$s and a nominal DMR (packet loss rate) of 0.65\%. Table IX lists the results for SD-SCADA (RL) (P99 = 450 $\mu$s, DMR = 0.8\%) and SD-SCADA (without RL) (P99 = 520 $\mu$s, DMR = 1.3\%), respectively. If different workloads or convergence conditions were used across the experiments, this should be specified; otherwise, the values appear contradictory.}
+\reply The values were contradictory, and no change of workload or convergence condition reconciles them; both sets are withdrawn. The revision runs DWDA, DWDA-RL and the baselines in one experiment on the same workload and seeds, so a single table (Table~IV) holds the final values: P99 1331~$\mu$s and DMR 6.46\,\% for DWDA, and P99 1327~$\mu$s and DMR 6.45\,\% for DWDA-RL. As a clarification, DMR denotes the deadline miss ratio, the fraction of tasks whose end-to-end latency (sensing to actuation) exceeds the deadline; packet loss is not modelled.
+
+\action The submitted Tables~III--V and~IX have been replaced by Tables~IV and~V (Table~IV is reproduced under R1.5). Section~IV-B reports the nominal comparison, and Section~IV-G reports the DWDA-RL result. The relevant passage of Section~IV-G is reproduced below.
+\location{Section~IV-B, Tables~IV--V (p.~9); Section~IV-G, paragraph ``PPO (DWDA-RL)'' (pp.~11--12).}
+\begin{excerpt}
+\emph{PPO (DWDA-RL).} Fig.~7(a) shows the training curve over 160 episodes (269~s of computation). The mean reward per decision is $-1.790$ over the first 20 episodes and $-1.764$ over the last 20; the remaining variation follows the load drawn for each episode. The agent learns no policy that changes the outcome: on the 30 evaluation seeds DWDA-RL and DWDA differ by $-0.01$~pp in DMR ($p=0.67$), $-4~\mu$s in P99 latency ($p=0.36$) and $+0.3~\mu$s in mean latency (Table~V). This is consistent with Sections~IV-D and~IV-E: the choice of a solution on the Pareto front has little influence on deadline misses here, so there is little for the agent to learn. The submitted improvements of the RL variant (12.5--13.5\,\% latency and 38.5\,\% DMR reduction, Table~IX of the submitted version) are withdrawn. DWDA-RL is retained as an option with a negative result, and the knee-point configuration is the proposed scheme.
+\end{excerpt}
+
+%% ---------------- R2.M3
+\point{R2.M3}{3)The energy-accounting results in Table VIII are internally inconsistent. Table VIII reports for SD-SCADA: 1.05 mJ/task, 45.3 W average power, and 13.59 kJ total energy. The experiment lasts 3600 s with a 300 s warm-up excluded from measurement, leaving a 3300 s evaluation interval. Therefore, 45.3 W $\times$ 3300 s $\approx$ 149.5 kJ, rather than 13.59 kJ.}
+\reply The reviewer's calculation is correct; the submitted Table~VIII violated $E=\bar{P}\,T$ and has been withdrawn. In the revision, the cluster power is integrated at the 0.1-s telemetry period over the 60-s evaluation window, so the average power, the total energy and the energy per task are consistent by construction. For example, DWDA's 195.2~W over 60~s gives the reported 11.71~kJ. The regenerated energy result is unfavorable to DWDA: it uses 8\,\% more energy than every baseline, because the deadline guard of Stage~7 keeps nodes that host critical classes at higher frequencies. The 10--48\,\% savings claim has been withdrawn, and the ablation shows that this energy is the price of the lower miss ratio.
+
+\action The energy model of Section~III-H now states the integration and the identity $E=\bar{P}\,T$, and the energy results are reported in Table~IV and Section~IV-B. The two passages are reproduced below.
+\location{Section~III-H (p.~7); Section~IV-B, second paragraph and Table~IV (p.~9); Section~IV-D, Table~VI (p.~10).}
+\begin{excerpt}
+and $\alpha_{\mathrm{dvfs}}$ \revised{$=(f_r^{\mathrm{cpu}}/f_{\max})^3$ is the DVFS scaling factor, which follows from dynamic power $\propto fV^2$ with $V\propto f$~[50]. Because $\rho$ scales with $1/f$ for a fixed amount of work, the energy of that work scales with $f^2$. The cluster energy over an interval of length $T$ is $E=\int_0^T\sum_r P(r,\rho_r)\,dt$; it is integrated at the 0.1-s telemetry period, so the reported average power, total energy and energy per task satisfy $E = \bar{P}\,T$ by construction.}
+\end{excerpt}
+\begin{excerpt}
+Table~IV also shows DWDA's two costs. Its average power is 195.2~W against 180.7~W for every baseline (+8.0\,\%, i.e., $+0.87$~kJ over 60~s), because the deadline guard of Stage~7 keeps nodes that host critical classes at higher frequencies than the \texttt{ondemand} governor. Its load-balance index (Jain's index~[54] over edge and fog utilizations) is 0.927 against 0.934. The energy savings of 10--48\,\% reported in the submitted version are therefore withdrawn. Throughput equals the offered load (174.0~tasks/s) for every scheduler, because no scheduler drops tasks, and the throughput comparison of the submitted version is withdrawn as well.
+\end{excerpt}
+
+%% ---------------- R2.M4
+\point{R2.M4}{4)There are inconsistencies regarding the evaluation scales described in Section IV-F. The text mentions Small (4 nodes), Medium (16 nodes), Large (64 nodes), and XLarge (256 nodes) scenarios. However, Table VI includes data labeled "Time @500," and the main text refers to "ultra-large-scale (500 nodes)." If the data for the 500-node scale were derived via regression analysis rather than obtained through direct simulation, they should be explicitly labeled as estimated values rather than experimental results. Furthermore, the term "node" should be used consistently throughout the manuscript, with clear distinctions made between edge computing nodes, SDN switches, and field devices.}
+\reply The reviewer is correct: the ``Time@500'' values were not obtained by simulation at 500 nodes, and they have been withdrawn together with the 365.4~$\mu$s claim. All five scales, $n\in\{8,16,64,256,500\}$ compute nodes, are now simulated directly, and the control-plane time is measured in a separate sequential run; nothing is extrapolated. The terminology is now fixed. A \emph{node} is a compute node (edge or fog server). SDN/TSN switches and field devices are counted separately and are never called nodes, and Table~IX lists all three counts at every scale. The measured slow-loop time grows linearly (exponent 1.01). It meets the 0.5-s period up to 64 nodes and exceeds it from 256 nodes, which is stated as a limitation.
+
+\action Section~III-B defines the entities. Section~IV-A gives the nominal topology with separate counts, and Section~IV-H with Table~IX and Fig.~8 replaces the submitted Section~IV-F and Table~VI. The two passages are reproduced below.
+\location{Section~III-B, paragraph ``Entities'' (p.~3); Section~IV-A, paragraph ``Topology'' (p.~8); Section~IV-H, Table~IX, Fig.~8 (p.~12).}
+\begin{excerpt}
+\emph{Entities.} The term \emph{node} denotes a compute node $r\in\mathcal{R}$ (edge or fog server) on which tasks execute. SDN/TSN switches and field devices (PLCs, RTUs, sensors, actuators) are counted separately and are never called nodes. A \emph{zone} is the group of edge nodes, field devices and access switches of one plant cell or substation; each zone is served by one fog node (front-end processor). The cloud tier hosts historian and analytics services and is not a placement target for control tasks.
+\end{excerpt}
+\begin{excerpt}
+All five scales in Table~IX were simulated directly; no value is extrapolated. The table separates compute nodes ($n$), SDN/TSN switches and field devices; the arrival rate grows with the number of field devices. The control-plane times were measured in a separate sequential run (one process, no other load, Intel Core i7-14700F, Python~3.14.4, NumPy~2.5.5, PyTorch~2.15.0 on the CPU, SimPy~4.1.2, single thread).
+
+The DWDA slow loop takes 33~ms at $n=8$, 65~ms at $n=16$, 263~ms at $n=64$, 1.10~s at $n=256$ and 2.15~s at $n=500$. A log-log fit over the five measured points gives an exponent of 1.01 ($R^2>0.9999$), the linear growth expected from the per-zone decomposition (Section~III-J). NSGA-II accounts for 90--96\,\% of the time. Stage~2 grows faster (0.3~ms at $n=16$, 157~ms at $n=500$), as expected from its dense implementation, but it is not dominant up to 500 nodes. The loop fits in the period $T_s=0.5$~s up to $n=64$ and exceeds it from $n=256$. The zone sub-problems are independent and could be solved in parallel, but this was not implemented or measured. The simulator applies each slow-loop decision at the instant it is computed, so the results for $n\geq256$ assume a control plane that meets $T_s$. The submitted values, a decision time of 365.4~$\mu$s at 500 nodes and an exponent of 1.09 including a ``Time@500'' column that had not been simulated, are withdrawn. Per task, DWDA forwards by table lookup (1.2--1.9~$\mu$s of dispatcher time), whereas EDF Global spends 16--24~$\mu$s and DQN 38--49~$\mu$s per task.
+\end{excerpt}
+
+%% ---------------- R2.M5
+\point{R2.M5}{5)The manuscript provides the basic LSTM equations and describes the PPO state, action, and reward formulation at a high level. Therefore, the conceptual structure of these components is reasonably clear. However, essential implementation details required for reproducibility are absent.}
+\reply The missing details have been added for every learned and optimized component. \emph{LSTM:} input features, window and horizon, decoder, network size (13,349 parameters), optimizer, learning rate, batch size, epochs, training data and seeds, frozen evaluation, fallback budget and measured accuracy. \emph{PPO:} the state vector, the action mapping, the reward with all constants, the network, every hyperparameter, the episode definition, the training seeds and the evaluation mode, together with the training curve. The same level of detail is given for the DQN baseline, NSGA-II, the PID controller and the simulator. The simulator, the training scripts, the seeds and the per-seed results are released with the paper.
+
+\action Sections~III-D and~III-I have been extended with the implementation details, and Sections~IV-A and~IV-G report the training data and outcomes. The LSTM and PPO details are reproduced below.
+\location{Section~III-D (pp.~4--5); Section~III-I (p.~7); Section~IV-A (pp.~8--9); Section~IV-G (pp.~11--12).}
+\begin{excerpt}
+\revised{and the forecast used by Stages~2--5 is the mean of $\hat{\mathbf{y}}$. The network has two layers of 32 hidden units (13,349 parameters), is shared by all nodes, is trained offline with Adam (learning rate $2\times10^{-3}$, batch 512, 12 epochs, mean-squared error) on telemetry recorded on training seeds that are disjoint from the evaluation seeds, and is frozen during evaluation. An exponential moving average (EMA, $\alpha=0.4$) replaces the LSTM whenever the running average of its measured inference time exceeds a budget of 2~ms (0.4\,\% of $T_s$).}
+\end{excerpt}
+\begin{excerpt}
+\revised{\emph{State} (9 values, normalized): mean, standard deviation and maximum of the forecast demand of edge and fog nodes; mean and maximum queue length; total class arrival rate; DMR, P99 latency and energy of the previous period. \emph{Action}: a 4-dimensional Gaussian sample mapped to $\{w_i\}$ by a softmax. \emph{Reward}}, observed over the period that follows the decision, in Equation~18.
+\begin{equation}
+\revised{r_t = -\alpha_L \frac{L_{p99}(t)}{1~\mathrm{ms}} - \alpha_E \frac{E(t)}{E_{\mathrm{ref}}} + \beta\, \mathbb{I}[\mathrm{DMR}(t) = 0] - \kappa\,\mathrm{DMR}(t),}
+\tag{18}
+\end{equation}
+where $\alpha_L$ and $\alpha_E$ weight the latency and energy penalties, $\beta$ provides a bonus for zero deadline misses\revised{, and $\kappa$ penalizes the miss ratio itself, because with tens of tasks per period the indicator alone is almost always zero. The values are $\alpha_L=1$, $\alpha_E=0.5$, $E_{\mathrm{ref}}=400~\mathrm{W}\cdot T_s$, $\beta=0.5$, $\kappa=5$. The actor and critic share two hidden layers of 64 tanh units; training uses Adam (learning rate $3\times10^{-4}$), clipping ratio 0.2, discount $\gamma=0.9$, GAE $\lambda=0.95$, entropy coefficient 0.01, gradient-norm clipping 0.5, and six epochs per update over the decisions of four episodes. An episode is a 12-s simulation with 24 decisions at a load drawn uniformly from $[0.7,1.6]$ on training seeds 8000--8029. The policy is evaluated deterministically (mean action) on the evaluation seeds.}
+\end{excerpt}
+
+%% ---------------- R2.m1
+\point{R2.m1}{1)The manuscript is highly fragmented, especially Sections III and IV, which contain many short subsections. Closely related pipeline and evaluation subsections could be consolidated to improve readability.}
+\reply Agreed. Closely related subsections have been merged. In Section~III, the seven one-stage subsections have become three (Stages~1--2, 3--5 and 6--7), and a system-model subsection has been added. In Section~IV, the seventeen subsections of the submitted version have become ten, organized by five research questions. In Section~II, the eight subsections have become five.
+
+\action Sections~II, III and IV have been restructured as described. The research questions that organize Section~IV are reproduced below.
+\location{Section~II (pp.~2--3); Section~III-D--III-F (pp.~4--7); Section~IV (pp.~8--13).}
+\begin{excerpt}
+It answers five questions: (RQ1)~how DWDA compares with seven baseline schedulers in latency, deadline misses and energy; (RQ2)~how the results change with load and workload dynamics; (RQ3)~which of the seven stages are responsible for the observed effect; (RQ4)~whether NSGA-II and the PID controller do what Section~III claims; and (RQ5)~how the control plane scales.
+\end{excerpt}
+
+%% ---------------- R2.m2
+\point{R2.m2}{2)The phrase “the first unified scheduling framework” is strong. Please either provide a more direct comparison with the closest SD-SCADA / edge-workload scheduling systems or soften the novelty claim.}
+\reply The claim has been removed. The revision softens the novelty claim and positions DWDA against the closest work strand by strand (Section~II). Each strand states what DWDA adopts and how its problem differs, in particular that the cited edge schedulers place independent, stateless tasks. Instead of a qualitative feature table, the comparison is experimental: DWDA is evaluated against seven schedulers, including a learned DQN dispatcher, on identical workloads. This comparison shows that DWDA is not uniformly better.
+
+\action The phrase ``the first unified scheduling framework'' has been removed from Section~I, and Section~II-E has been rewritten (reproduced under R1.0). The passage of Section~II-B that states the difference to the closest edge schedulers is reproduced below.
+\location{Section~I, contribution list (p.~2); Section~II-B (p.~2); Section~II-E (p.~3).}
+\begin{excerpt}
+Latency-oriented task offloading has been studied for mobile edge computing~[13] and for industrial cloud-edge systems with heterogeneous CPUs and GPUs~[14], and deadline-aware dynamic task scheduling for edge-cloud collaboration~[15]. These works treat tasks as independent and stateless; none of them accounts for the controller state that a SCADA control loop carries from one execution to the next.
+\end{excerpt}
+
+%% ---------------- R2.m3
+\point{R2.m3}{3)“AlgorSCADA” appears in the Index Terms but is not defined, and the keyword list ends with a dangling comma.}
+\reply ``AlgorSCADA'' was an undefined term and has been removed, together with the dangling comma; the incomplete keyword list has been replaced.
+
+\action The Index Terms have been rewritten as reproduced below.
+\location{Index Terms (p.~1).}
+\begin{excerpt}
+\revised{Software-defined SCADA, industrial control systems, workload distribution, edge computing, firm real-time scheduling, multi-objective optimization, NSGA-II, time-sensitive networking.}
+\end{excerpt}
+
+%% ---------------- R2.m4
+\point{R2.m4}{4)The second author's surname is inconsistent: the submission metadata/byline uses “Okfaor,” whereas the manuscript affiliation and biography use “Okafor.”}
+\reply The surname is Okafor; ``Okfaor'' was a typographical error.
+
+\action The byline of the manuscript has been corrected. The submission metadata will be corrected to ``Okafor'' in the resubmission form. The corrected byline reads: \textcolor{blue}{Love Allen Chijioke Ahakonye, Collins Izuchukwu Okafor, Dong-Seong Kim, \textit{Senior Member, IEEE}}.
+\location{Byline (p.~1); submission metadata.}
+
+%% ---------------- R2.m5
+\point{R2.m5}{5)The byline contains a duplicated comma before “Senior Member, IEEE.”}
+\reply The duplicated comma has been removed. While correcting the header, the running head ``IEEE Internet of Things'' was also corrected to ``IEEE Internet of Things Journal''.
+
+\action The byline now reads as quoted under R2.m4, and the running head has been corrected.
+\location{Byline and running head (p.~1).}
+
+\bigskip\hrule\bigskip
+\noindent In summary, the revision removes the unrelated sections and corrects the citations. It replaces all results with regenerated ones obtained under a stated, fair methodology, adds the requested validations and implementation details, and narrows the claims to what the new evidence supports. All changes are marked in \textcolor{blue}{blue} in the revised manuscript.
+
+\end{document}

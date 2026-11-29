@@ -1,0 +1,42 @@
+\documentclass{article}
+\usepackage[letterpaper, margin=1in]{geometry}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{amsmath, amssymb}
+\usepackage{array}
+\usepackage{float}
+\usepackage{graphicx}
+\usepackage{titling}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{parskip}
+\usepackage{caption}
+\usepackage[article]{ragged2e}
+\usepackage[ruled,vlined,linesnumbered]{algorithm2e}
+\captionsetup[table]{skip=6pt}
+\graphicspath{{../DWDA_Revision/}{../DWDA_Revision/figures/}}
+
+\renewcommand\maketitlehooka{\null\mbox{}\vfill}
+\renewcommand\maketitlehookd{\vfill\null}
+\renewcommand{\thetable}{\Roman{table}}
+
+% ---------------- comment blocks: explicit labels, reviewer comment in italics ----------------
+\newcommand{\point}[2]{\bigskip\hrule\medskip\noindent{\bfseries Comment #1\ }{\itshape #2}\par}
+\newcommand{\reply}{\medskip\noindent\textbf{Reply}:\ }
+\newcommand{\action}{\medskip\noindent\textbf{Authors' Action:}\ }
+\newcommand{\location}[1]{\par\smallskip\noindent\textbf{Location:}\ #1\par}
+\newcommand{\reviewersection}[1]{\newpage\section*{#1}}
+
+% revision markup (same macros as the manuscript)
+\DeclareRobustCommand{\revised}[1]{\textcolor{blue}{#1}}
+\newcommand{\revdel}[1]{}
+\newcommand{\todo}[1]{\textcolor{red}{#1}}
+\newcommand{\nolabel}[1]{}
+\newenvironment{excerpt}{\begin{quote}\color{blue}\small}{\end{quote}}
+
+\newcommand\T{\rule{0pt}{2.5ex}}
+\newcommand\B{\rule[-1.3ex]{0pt}{0pt}}
+\hypersetup{colorlinks, linkcolor={blue!80!black}, citecolor={blue!80!black}, urlcolor={blue!80!black}}

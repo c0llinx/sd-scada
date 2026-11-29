@@ -1,0 +1,62 @@
+%% ============================================================
+\section{Performance Evaluation}
+\label{sec:evaluation}
+
+{\color{blue}This section evaluates DWDA in a discrete-event simulator. It answers five questions: (RQ1)~how DWDA compares with seven baseline schedulers in latency, deadline misses and energy; (RQ2)~how the results change with load and workload dynamics; (RQ3)~which of the seven stages are responsible for the observed effect; (RQ4)~whether NSGA-II and the PID controller do what Section~\ref{sec:algorithm} claims; and (RQ5)~how the control plane scales. All results were regenerated for this revision with a corrected simulator, and the values of the submitted version are withdrawn.}
+
+\subsection{\revised{Methodology}}
+\label{subsec:setup}
+
+{\color{blue}\emph{Simulator.} The evaluation uses a SimPy~\cite{simpy} discrete-event simulator with microsecond time resolution. Four rules make the comparison fair. (i)~Every scheduler runs on identical physics: topology, link delays, TSN class waits, background interference, execution-time distributions and telemetry staleness are the same, and no plant parameter depends on the scheduler. (ii)~Common random numbers: for a given seed, the background-load trace, the arrival trace and every per-task random draw are generated before the run, so all schedulers face exactly the same workload and the comparisons are paired. (iii)~The predictor sees only past telemetry. (iv)~Learned components (LSTM, PPO, DQN) are trained on seeds disjoint from the evaluation seeds and frozen during evaluation. Each run lasts 70~s of simulated time, of which the first 10~s are a warm-up excluded from all metrics. The main comparison uses 30 seeds (1000--1029); every reported energy value is the integral of power over the 60-s evaluation window. Means are reported with 95\,\% Student-$t$ confidence intervals over seeds.
+
+\emph{Topology.} The nominal system has $n=16$ compute nodes: 12 edge nodes (4 cores, idle/peak power 4/12~W), 3 fog nodes (8 cores, 1.32$\times$ faster, GPU, 12/45~W) and one cloud server (16 cores, 60/180~W) that hosts background analytics only. They are connected by 12 SDN/TSN switches (6 access, 4 aggregation, 2 core) and serve 480 field devices (40 per edge node) in $Z=4$ zones. One-way delays are 18~$\mu$s between edge nodes on the same access switch, 38~$\mu$s within a zone, 46~$\mu$s from an edge node to its zone's fog node, 145--155~$\mu$s across zones and 560~$\mu$s to the cloud; link rates are 1--2.5~Gb/s. TSN gate waits are drawn per hop from $U(1.5,5)~\mu$s for the express class (SIL~$\geq3$) and $U(7,18)~\mu$s for best effort. Every node supports five DVFS levels $\{0.6,\ldots,1.0\}f_{\max}$. Table~\ref{tab:scale} lists the entity counts at the other scales.
+
+\emph{Workload.} Table~\ref{tab:workload} lists the five task types. Arrivals form a Poisson process of 165~tasks/s at nominal load (0.34~tasks/s per field device) with a $\pm18$\,\% modulation of period 10~s. Execution times are log-normal with the listed means and coefficients of variation (CV). Each node also carries an exogenous \emph{background} workload (historian, HMI and scan services) that the scheduler cannot move. Its demand consists of a base level, a slow 20-s oscillation, an AR(1) noise term, a \emph{hot-spot} component and unpredictable \emph{surges}. In the hot-spot component, a quarter of the zones are hot at any time, each hot phase lasts a dwell time of $D_h=4$~s, and within a hot zone one edge node carries an extra 40\,\% load that oscillates with a 2-s period. Surges add 25\,\% load to a random zone for 1--2.5~s, about once per 8~s per four zones. Hot and surging zones also generate 2.5$\times$ and 2$\times$ more tasks. The load multiplier scales the task rate and the background intensity together. Foreground tasks use less than 0.1\,\% of the edge and fog capacity (about 0.03 cores at nominal load), so latency is governed by \emph{where} a task runs (background interference, network distance, state locality), not by foreground queueing. This is the regime of SCADA control traffic, and it is why throughput is not a discriminating metric here: every scheduler completes every task, and only deadline misses differ.}
+
+\begin{table}[htbp]
+\centering
+\color{blue}
+\caption{\color{blue}Task types of the workload model (Mixed CPS scenario). Work is the mean execution time on an edge core at $f_{\max}$; the deadline is end-to-end, from sensing to actuation.}
+\label{tab:workload}
+\scalebox{0.82}{
+\begin{tabular}{lrrrcrr}
+\toprule
+\textbf{Type} & \textbf{Work ($\mu$s)} & \textbf{CV} & \textbf{Deadline ($\mu$s)} & \textbf{SIL} & \textbf{State (KB)} & \textbf{Share} \\
+\midrule
+Sense   & 56.9  & 0.30 & 450  & 3 & -- & 26\,\% \\
+Process & 291.1 & 0.35 & 1020 & 2 & 32 & 20\,\% \\
+Actuate & 132.9 & 0.30 & 520  & 4 & 12 & 20\,\% \\
+Monitor & 37.8  & 0.30 & 1200 & 1 & -- & 16\,\% \\
+Control & 452.9 & 0.30 & 940  & 4 & 24 & 18\,\% \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+{\color{blue}\emph{Baselines.} Table~\ref{tab:baselines} lists the seven baselines. Their implementations were chosen to be strong rather than nominal. All schedulers place tasks only on edge and fog nodes, and all per-task dispatchers sit at the zone gateway with the latest telemetry snapshot ($\leq$0.1~s old), so they pay no controller round trip. Every baseline uses an \texttt{ondemand}-style frequency governor~\cite{pallipadi2006ondemand}: $f_{\max}$ above 80\,\% utilization, otherwise the lowest level that keeps utilization at or below 80\,\%. The DQN baseline is a value-based dispatcher in the style of~\cite{mnih2015dqn}. It scores each candidate node with an MLP (10 features, two hidden layers of 64 units) regressed on the immediate reward $-\min(3,L/D)-\mathbb{I}[L>D]$ with experience replay ($6\times10^4$ samples) and $\varepsilon$-greedy exploration (1.0 to 0.05); because a placement does not change the next task's state, the discount factor is zero. It was trained for 40 episodes of 20~s on seeds 7000--7019 at loads drawn from $[0.7,1.6]$.
+
+\emph{Configurations.} \textbf{DWDA} is the proposed scheme (knee-point selection, no RL). \textbf{DWDA-RL} differs from it only in Stage~5 (Section~\ref{subsec:rl}). The ablations of Section~\ref{subsec:ablation_eval} each replace one stage of DWDA by a neutral alternative. Unless stated otherwise all three are run on the same seeds as the baselines.
+
+\emph{Statistics.} Because all schedulers share the random numbers of a seed, each comparison is a paired test over 30 seeds: a paired $t$-test with Holm correction over the seven baselines, confirmed by a Wilcoxon signed-rank test. The effect size is Cohen's $d_z$ (mean paired difference divided by its standard deviation). Pairing removes the seed-to-seed variance of the workload, which makes $d_z$ large for consistent differences. The number of seeds on which DWDA wins is therefore also reported.
+
+\emph{Reproducibility.} The simulator, the training scripts, the seeds and the raw per-seed results are released with the paper; every number in Tables~\ref{tab:main}--\ref{tab:scenarios} is generated from them by script.}
+
+\begin{table}[htbp]
+\centering
+\caption{Baseline scheduling algorithms.}
+\label{tab:baselines}
+\color{blue}
+\scalebox{0.86}{
+\begin{tabular}{lp{6.0cm}}
+\toprule
+\textbf{Algorithm} & \textbf{Description} \\
+\midrule
+EDF Global & Per task, the node with the lowest estimated completion time $\hat{L}$ (latest telemetry, including queue length); node queues ordered by absolute deadline \\
+Least Loaded & Node with the lowest reported utilization \\
+K8s HPA & Random endpoint among active replicas (kube-proxy); 15-s sync, 70\,\% target, 10\,\% tolerance, 300-s scale-down window~\cite{k8shpa}; 50\,\% of nodes active initially, spread over zones \\
+DQN Scheduler & Learned value-based dispatcher (see text) \\
+Round Robin & Cyclic assignment over edge and fog nodes, ignoring load \\
+Static Partition & Same partitioner as Stage~2, computed once; round robin inside the zone's blocks \\
+Traditional SCADA & Fixed assignment: Sense, Actuate, Control on the zone's RTU host; Process, Monitor on the zone's front-end (fog) node \\
+\bottomrule
+\end{tabular}}
+\end{table}

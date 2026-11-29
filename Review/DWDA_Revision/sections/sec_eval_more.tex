@@ -1,0 +1,149 @@
+\subsection{\revised{Validation of NSGA-II (RQ4)}}
+\label{subsec:nsga_eval}
+
+{\color{blue}To validate Stage~4 against ground truth, 40 zone sub-problems were recorded from a DWDA run (seed 1000, after warm-up). Each is small enough to enumerate: the search space has a median of 1024 and at most 2560 assignments, and the exact Pareto front has a median of 59.5 solutions. For each sub-problem and each setting $(P,G_{\max})$, NSGA-II was run with five seeds and compared with the exact front on min-max normalized objectives. The comparison uses the hypervolume ratio (HV of the NSGA-II front over HV of the exact front, reference point 1.1 per objective~\cite{zitzler1999hv}), the inverted generational distance (IGD), and the fraction of exact Pareto solutions that NSGA-II finds (coverage).
+
+Table~\ref{tab:nsga} and Fig.~\ref{fig:nsga} show that the default setting ($P=40$, $G_{\max}=30$) recovers 97.2\,\% of the exact hypervolume on average (89.5\,\% in the worst instance) and 67\,\% of the exact Pareto solutions, in 15.8~ms per sub-problem. Doubling the population to 80 raises the hypervolume ratio to 99.7\,\% and the coverage to 96\,\% at 2.2 times the cost, whereas doubling the generations at $P=40$ adds almost nothing. NSGA-II therefore approximates the exact front closely, and the population size, not the number of generations, limits its accuracy.
+
+The same instances show why Stages~4--5 do not reduce deadline misses (Section~\ref{subsec:ablation_eval}). On the NSGA-II front, the knee point of Equation~(\ref{eq:knee}) has a worst-case latency ratio $f_1$ that is on average 27.9\,\% above the smallest $f_1$ on the front, and it changes 2.05 class assignments per decision. An equal-weight compromise on the same front stays within 4\,\% of the smallest $f_1$ and changes 1.15 assignments. The knee point favors energy and balance trade-offs that matter little when foreground load is small, and the hysteresis of Stage~6 then rejects many of the resulting changes. This finding is reported rather than corrected after the fact: the selection rule was fixed before the evaluation, and replacing it would require a new, independent evaluation.}
+
+\begin{table}[htbp]
+  \centering
+  \color{blue}
+  \caption{\color{blue}NSGA-II against the exact Pareto front (40 zone sub-problems, 5 runs each): mean and minimum hypervolume ratio, IGD (normalized objectives), coverage of the exact front, and time per sub-problem.}
+  \label{tab:nsga}
+  \scalebox{0.8}{
+  \begin{tabular}{rlrrrrr}
+    \toprule
+    \textbf{$P$} & \textbf{$G_{\max}$} & \textbf{HV ratio} & \textbf{Min.} & \textbf{IGD} & \textbf{Cov.\ (\%)} & \textbf{ms} \\
+    \midrule
+    \input{tables/tab_nsga.tex}
+    \bottomrule
+  \end{tabular}}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_nsga.pdf}
+\caption{\revised{Validation of NSGA-II against exact Pareto fronts: (a)~hypervolume ratio versus generation for $P\in\{20,40,80\}$ on a representative sub-problem (mean of 5 runs); (b)~mean hypervolume ratio versus time per sub-problem over 40 sub-problems for the settings of Table~\ref{tab:nsga}.}}
+\label{fig:nsga}
+\end{figure}
+
+\subsection{\revised{Validation of the PID Feedback Loop (RQ4)}}
+\label{subsec:pid_eval}
+
+{\color{blue}Stage~7 was validated with a step-load test. The load multiplier steps from 1.0 to 1.8 at $t=25$~s and back to 1.0 at $t=45$~s (10 seeds). The proposed PID was compared with a PID without anti-windup, PI and P variants with the same remaining gains, and the \texttt{ondemand} governor without deadline guard or spill-over (i.e., no Stage-7 feedback). Table~\ref{tab:pid} and Fig.~\ref{fig:pid} report the mean distance of edge and fog utilizations from the target, the DMR before, during and after the surge, and the energy.
+
+Stage~7 reduces deadline misses. Over the whole run, the DMR falls from 8.11\,\% without feedback to 6.95\,\% with the proposed PID, and during the surge from 8.29\,\% to 7.44\,\%, at 0.88~kJ more energy. Three results qualify this. First, the gain does not come from tighter utilization tracking: the distance from the 0.70 target is 0.15--0.22 for every variant, because five discrete frequency levels and the deadline guard leave little actuation range. It comes from the deadline guard and the spill-over. Second, anti-windup matters: without it, the surge DMR rises to 8.79\,\% and stays higher after the surge (6.94\,\% against 6.64\,\%). Third, the integral and derivative terms do not help on this plant. The P-only controller has the lowest DMR (6.55\,\% overall, 6.88\,\% during the surge), because the integral term accumulates the negative error of lightly loaded nodes and keeps their frequency low. Halving all gains raises the overall DMR to 7.34\,\% and doubling them gives 6.88\,\%. The gains were not retuned after these results; the P-only result indicates that a simpler controller would suffice.}
+
+\begin{table}[htbp]
+  \centering
+  \color{blue}
+  \caption{\color{blue}Step-load test of Stage~7 (load 1.0$\rightarrow$1.8$\rightarrow$1.0 at 25 and 45~s, 10 seeds): mean $|\rho_r-0.70|$ over edge and fog nodes, DMR (\%) and energy (kJ, 60~s) before (10--25~s), during (25--45~s) and after (45--70~s) the surge.}
+  \label{tab:pid}
+  \scalebox{0.66}{
+  \begin{tabular}{lrrrrrrr}
+    \toprule
+    & \multicolumn{3}{c}{\textbf{$|\rho-0.70|$}} & \multicolumn{3}{c}{\textbf{DMR}} & \\
+    \cmidrule(lr){2-4}\cmidrule(lr){5-7}
+    \textbf{Controller} & \textbf{before} & \textbf{surge} & \textbf{after} & \textbf{before} & \textbf{surge} & \textbf{after} & \textbf{Energy} \\
+    \midrule
+    \input{tables/tab_pid.tex}
+    \bottomrule
+  \end{tabular}}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_pid.pdf}
+\caption{\revised{Step-load test (shaded: load 1.8): (a)~mean $|\rho_r-0.70|$ over edge and fog nodes; (b)~mean normalized frequency (1-s moving average, 10 seeds).}}
+\label{fig:pid}
+\end{figure}
+
+\subsection{\revised{Learned Components and DWDA-RL}}
+\label{subsec:rl_eval}
+
+{\color{blue}\emph{LSTM (Stage~1).} On held-out windows of the training telemetry (216\,000 windows of 16 nodes), the LSTM reaches a mean-squared error of 0.0036 for the next-period demand, against 0.0053 for persistence (32\,\% lower). In the closed loop, the RMSE of the forecast mean demand over the next period is 0.059, against 0.066 for persistence (12\,\% lower). In the sequential timing runs, inference takes 0.47~ms at $n=16$ and 0.92~ms at $n=64$, and the EMA fallback is never triggered. It takes 2.1--2.6~ms at $n=256$--$500$, so the fallback is used for 71--79\,\% of the forecasts. In the main runs, which executed 20 simulations in parallel on one host, CPU contention pushed the running cost above the budget for 12.9\,\% of the forecasts; the fallback is the only timing-dependent element of the simulator.
+
+\emph{PPO (DWDA-RL).} Fig.~\ref{fig:learning}(a) shows the training curve over 160 episodes (269~s of computation). The mean reward per decision is $-1.790$ over the first 20 episodes and $-1.764$ over the last 20; the remaining variation follows the load drawn for each episode. The agent learns no policy that changes the outcome: on the 30 evaluation seeds DWDA-RL and DWDA differ by $-0.01$~pp in DMR ($p=0.67$), $-4~\mu$s in P99 latency ($p=0.36$) and $+0.3~\mu$s in mean latency (Table~\ref{tab:significance}). This is consistent with Sections~\ref{subsec:ablation_eval} and~\ref{subsec:nsga_eval}: the choice of a solution on the Pareto front has little influence on deadline misses here, so there is little for the agent to learn. The submitted improvements of the RL variant (12.5--13.5\,\% latency and 38.5\,\% DMR reduction, Table~IX of the submitted version) are withdrawn. DWDA-RL is retained as an option with a negative result, and the knee-point configuration is the proposed scheme.
+
+\emph{DQN baseline.} The DQN dispatcher, in contrast, learns: its training-episode DMR falls from 47.6\,\% in the first five episodes (exploration) to 9.6\,\% in the last five (Fig.~\ref{fig:learning}(b)), and it is the strongest baseline in Table~\ref{tab:main}.}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_learning.pdf}
+\caption{\revised{Training of the learned components: (a)~PPO weight agent of DWDA-RL, mean reward per decision (gray: per episode; blue: 10-episode mean); (b)~DQN baseline, DMR of each training episode (loads drawn from $[0.7,1.6]$).}}
+\label{fig:learning}
+\label{fig:rl_conv}
+\end{figure}
+
+\subsection{\revised{Scalability (RQ5)}}
+\label{subsec:scal_eval}
+\label{subsec:scalability_eval}
+
+{\color{blue}All five scales in Table~\ref{tab:scale} were simulated directly; no value is extrapolated. The table separates compute nodes ($n$), SDN/TSN switches and field devices; the arrival rate grows with the number of field devices. The control-plane times were measured in a separate sequential run (one process, no other load, Intel Core i7-14700F, Python~3.14.4, NumPy~2.5.5, PyTorch~2.15.0 on the CPU, SimPy~4.1.2, single thread).
+
+The DWDA slow loop takes 33~ms at $n=8$, 65~ms at $n=16$, 263~ms at $n=64$, 1.10~s at $n=256$ and 2.15~s at $n=500$. A log-log fit over the five measured points gives an exponent of 1.01 ($R^2>0.9999$), the linear growth expected from the per-zone decomposition (Section~\ref{subsec:complexity}). NSGA-II accounts for 90--96\,\% of the time. Stage~2 grows faster (0.3~ms at $n=16$, 157~ms at $n=500$), as expected from its dense implementation, but it is not dominant up to 500 nodes. The loop fits in the period $T_s=0.5$~s up to $n=64$ and exceeds it from $n=256$. The zone sub-problems are independent and could be solved in parallel, but this was not implemented or measured. The simulator applies each slow-loop decision at the instant it is computed, so the results for $n\geq256$ assume a control plane that meets $T_s$. The submitted values, a decision time of 365.4~$\mu$s at 500 nodes and an exponent of 1.09 including a ``Time@500'' column that had not been simulated, are withdrawn. Per task, DWDA forwards by table lookup (1.2--1.9~$\mu$s of dispatcher time), whereas EDF Global spends 16--24~$\mu$s and DQN 38--49~$\mu$s per task.
+
+The DMR of DWDA stays between 6.18 and 6.81\,\% from 8 to 500 nodes and is the lowest at every scale (Fig.~\ref{fig:scale}(b)). EDF Global improves slightly with scale (7.17--7.58\,\% at 256--500 nodes). DQN degrades to 28.6--32.1\,\% beyond 64 nodes. It was trained at $n=16$ and, for $n>64$, evaluates a random subset of 32 candidates, which usually excludes the local nodes. This degradation is a property of that configuration, not of learned dispatch in general.}
+
+\begin{table}[htbp]
+  \centering
+  \color{blue}
+  \caption{\color{blue}Scalability: entities, offered load, measured DWDA slow-loop time (total, Stage~2, Stage~4; ms per period, sequential timing run), DMR (\%) of DWDA and of the best baseline at that scale, and number of seeds.}
+  \label{tab:scale}
+  \label{tab:complexity_eval}
+  \scalebox{0.6}{
+  \begin{tabular}{rrrrrrrrrlr}
+    \toprule
+    \textbf{$n$} & \textbf{Switches} & \textbf{Devices} & \textbf{Zones} & \textbf{Tasks/s} & \textbf{Loop} & \textbf{S2} & \textbf{S4} & \textbf{DWDA} & \textbf{Best baseline} & \textbf{Seeds} \\
+    \midrule
+    \input{tables/tab_scale.tex}
+    \bottomrule
+  \end{tabular}}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_scale.pdf}
+\caption{\revised{Scalability: (a)~DWDA slow-loop time per period (total, Stage~2 and Stage~4; the Stage-4 line lies under the total) and the per-period dispatch time of three per-task schedulers (dispatch time $\times$ tasks per $T_s$), with the period $T_s$ dashed; (b)~DMR versus number of compute nodes.}}
+\label{fig:scale}
+\label{fig:scalability}
+\end{figure}
+
+\subsection{\revised{Cross-Scenario Evaluation}}
+\label{subsec:scenario_eval}
+
+{\color{blue}Table~\ref{tab:scenarios} repeats the comparison in the three other scenarios (15 seeds each; Mixed CPS uses the first 15 seeds of the main runs). The scenarios differ in task mix, execution scale, deadline scale (Robotic Arm has 20\,\% tighter deadlines) and rate. DWDA does not rank first everywhere. The DQN dispatcher, trained only on Mixed CPS, has the lowest DMR in Robotic Arm (9.70\,\% against 10.75\,\% for DWDA, which ranks third behind EDF Global), Smart Grid (7.04\,\% against 7.66\,\%) and AMR Fleet (7.50\,\% against 7.62\,\%). DWDA-RL and DWDA rank first and second in Mixed CPS (6.37\,\% and 6.40\,\%). Across the four scenarios DWDA has an average DMR rank of 2.25 against 1.5 for DQN, and both clearly outperform the remaining baselines. The submitted claim of first rank in every scenario is withdrawn.}
+
+\begin{table}[htbp]
+  \centering
+  \color{blue}
+  \caption{\color{blue}Cross-scenario results: P99 latency ($\mu$s) and DMR (\%), and the average DMR rank over the four scenarios (15 seeds per cell). Best per column in bold.}
+  \label{tab:scenarios}
+  \scalebox{0.6}{
+  \begin{tabular}{lrrrrrrrrr}
+    \toprule
+    & \multicolumn{2}{c}{\textbf{Robotic Arm}} & \multicolumn{2}{c}{\textbf{Smart Grid}} & \multicolumn{2}{c}{\textbf{AMR Fleet}} & \multicolumn{2}{c}{\textbf{Mixed CPS}} & \\
+    \cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}\cmidrule(lr){8-9}
+    \textbf{Scheduler} & P99 & DMR & P99 & DMR & P99 & DMR & P99 & DMR & \textbf{Rank} \\
+    \midrule
+    \input{tables/tab_scen.tex}
+    \bottomrule
+  \end{tabular}}
+\end{table}
+
+\subsection{\revised{Discussion and Limitations}}
+\label{subsec:eval_summary}
+
+{\color{blue}The evaluation supports a narrower claim than the submitted version. DWDA reduces deadline misses relative to strong per-task schedulers when control loops are stateful, through migration hysteresis and a fast feedback loop, at the cost of 8\,\% more energy and a slightly higher typical latency. The following limitations bound this claim.
+
+\emph{Evidence is simulation only.} Delays, power figures, background dynamics and task parameters are modelled assumptions, not measurements of a plant, and the absolute values (e.g., a DMR of 6--7\,\%) depend on them. No hardware or SDN/TSN testbed was used.
+
+\emph{Firm, not hard, real time.} DWDA provides no schedulability guarantee, and the DMR it achieves is far from what hard real-time control requires. The submitted manuscript's use of ``hard real-time'' and ``deterministic'' is withdrawn. DWDA targets supervisory and firm real-time functions; hard real-time loops remain on dedicated controllers.
+
+\emph{Not all stages are justified.} In the evaluated regime, where the foreground load is small and latency is governed by placement, prediction, partitioning, filtering and NSGA-II with knee-point selection do not reduce deadline misses, and the RL variant does not improve on the knee point. These stages may matter with heavier foreground load or other selection rules, which was not shown.
+
+\emph{Control-plane time.} The slow loop meets $T_s=0.5$~s only up to 64 nodes in the present implementation.
+
+\emph{Standards.} The safety-zone constraint mirrors IEC~62443 zoning, but no assessment against NIST SP~800-82r3 or IEC~62443 was performed, and the earlier claims of standards compliance and deployment readiness are withdrawn.}
