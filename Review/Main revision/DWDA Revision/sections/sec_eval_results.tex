@@ -1,0 +1,94 @@
+\subsection{\revised{Nominal Performance (RQ1)}}
+\label{subsec:latency_eval}
+\label{subsec:dmr_eval}
+\label{subsec:energy_eval}
+
+{\color{blue}Table~\ref{tab:main} reports the nominal results and Table~\ref{tab:significance} the paired comparison of DWDA with every other configuration. DWDA has the lowest deadline miss ratio, 6.46\,\%, and the lowest critical (SIL~$\geq3$) miss ratio, 6.83\,\%. The DQN dispatcher comes second (7.03\,\% and 8.16\,\%), followed by EDF Global (9.04\,\% and 10.91\,\%) and Traditional SCADA (13.16\,\% and 17.04\,\%). DWDA misses fewer deadlines than DQN on 28 of 30 seeds and than every other baseline on all 30 (Holm-corrected $p<10^{-8}$). The latency results are more mixed. DWDA's P99 latency (1331~$\mu$s) equals that of DQN (difference $-2~\mu$s, $p=0.75$) and is 54~$\mu$s below EDF Global. Its mean latency (433~$\mu$s) is 6~$\mu$s higher than that of EDF Global and 19~$\mu$s (4.6\,\%) higher than that of DQN, and its P99.9 latency (2274~$\mu$s) is higher than those of EDF Global (1979~$\mu$s), DQN (2060~$\mu$s) and Traditional SCADA (2105~$\mu$s). DWDA trades a slightly higher typical latency, from keeping classes on their planned nodes, for fewer late tasks. The locality-blind schedulers (Least Loaded, K8s HPA, Round Robin, Static Partition) miss 37--58\,\% of the deadlines, because they place tasks across zones and repeatedly move the state of control loops.
+
+Fig.~\ref{fig:latency_analysis}(b) decomposes the mean latency. Execution and background-induced queueing dominate for all schedulers; network distance and state fetches separate the locality-aware schedulers from the locality-blind ones. Table~\ref{tab:main} also shows DWDA's two costs. Its average power is 195.2~W against 180.7~W for every baseline (+8.0\,\%, i.e., $+0.87$~kJ over 60~s), because the deadline guard of Stage~7 keeps nodes that host critical classes at higher frequencies than the \texttt{ondemand} governor. Its load-balance index (Jain's index~\cite{jain1984fairness} over edge and fog utilizations) is 0.927 against 0.934. The energy savings of 10--48\,\% reported in the submitted version are therefore withdrawn. Throughput equals the offered load (174.0~tasks/s) for every scheduler, because no scheduler drops tasks, and the throughput comparison of the submitted version is withdrawn as well.}
+
+\begin{table}[htbp]
+  \centering
+  \color{blue}
+  \caption{\color{blue}Nominal performance (Mixed CPS, $n=16$, load 1.0, 30 seeds): mean $\pm$ 95\,\% CI. Latency in $\mu$s, DMR in \%, power in W. Best value in bold.}
+  \label{tab:main}
+  \label{tab:latency_stats}
+  \label{tab:dmr}
+  \label{tab:energy}
+  \scalebox{0.70}{
+  \begin{tabular}{lrrrrrrr}
+    \toprule
+    \textbf{Scheduler} & \textbf{Mean} & \textbf{P50} & \textbf{P99} & \textbf{P99.9} & \textbf{DMR} & \textbf{Crit.\ DMR} & \textbf{Power} \\
+    \midrule
+    \input{tables/tab_main.tex}
+    \bottomrule
+  \end{tabular}}
+\end{table}
+
+\begin{table}[htbp]
+  \centering
+  \color{blue}
+  \caption{\color{blue}Paired comparison with DWDA over 30 seeds (other minus DWDA): mean difference [95\,\% CI]; $p$ is the Holm-corrected paired $t$-test of the DMR difference (uncorrected for DWDA-RL); $d_z$ is the paired effect size of the DMR difference; ``wins'' counts seeds on which DWDA has the lower DMR.}
+  \label{tab:significance}
+  \scalebox{0.555}{
+  \begin{tabular}{lcccrrrr}
+    \toprule
+    \textbf{Other} & \textbf{$\Delta$ mean ($\mu$s)} & \textbf{$\Delta$ P99 ($\mu$s)} & \textbf{$\Delta$ DMR (pp)} & \textbf{$\Delta$ crit.} & \textbf{$p$} & \textbf{$d_z$} & \textbf{Wins} \\
+    \midrule
+    \input{tables/tab_stats.tex}
+    \bottomrule
+  \end{tabular}}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_latency.pdf}
+\caption{\revised{End-to-end latency (seed 1000, about 10\,400 tasks per scheduler): (a)~CDF; the dotted line marks the 99th percentile; (b)~mean latency decomposed into sensing and actuation, network and TSN, state fetch, queueing, and execution.}}
+\label{fig:latency_analysis}
+\end{figure}
+
+\subsection{\revised{Load and Workload Dynamics (RQ2)}}
+\label{subsec:throughput_eval}
+
+{\color{blue}Fig.~\ref{fig:load} varies the load from 0.5 to 2.0 times the nominal value (10 seeds per point, 30 at 2.0). The ranking does not change over the range. DWDA has the lowest DMR at every load: 5.29\,\% at 0.5 and 7.31\,\% at 2.0, against 6.23\,\% and 8.07\,\% for DQN and 7.65\,\% and 10.37\,\% for EDF Global. Its critical DMR stays between 6.3 and 6.8\,\%. At 1.25 load and above, however, the P99 latency of DWDA (1429--1494~$\mu$s) is equal to or slightly above that of EDF Global and DQN (1390--1471~$\mu$s). DMR does not approach zero even at half load, because it is set by the background hot spots and surges, not by the foreground load. The submitted claims of near-zero DMR up to 140\,\% load and of a 15.21\,\% DMR at $2\times$ overload are withdrawn; in this model, doubling the load raises DWDA's DMR from 6.46\,\% to 7.31\,\%.
+
+The benefit of a placement that is planned every $T_s$ depends on how long a load pattern persists. Fig.~\ref{fig:ablation}(b) varies the hot-spot dwell time $D_h$ from 1 to 16~s (10 seeds per point). The DMR of DWDA varies only between 6.33\,\% and 6.64\,\% over this range and is the lowest at every dwell time; EDF Global (9.07--9.19\,\%) and DQN (7.03--7.12\,\%) are equally insensitive, and the ranking does not change. Hot spots that move faster than $T_s$ therefore do not favour the per-task dispatchers in this model, and hot spots that persist for 16~s do not widen DWDA's advantage.}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_load.pdf}
+\caption{\revised{Sensitivity to the offered load (multiple of 165~tasks/s and of the background intensity): (a)~deadline miss ratio; (b)~P99 latency. Error bars: 95\,\% CI (10 seeds; 30 at loads 1.0 and 2.0).}}
+\label{fig:load}
+\label{fig:dmr_analysis}
+\end{figure}
+
+\subsection{\revised{Ablation: Which Stages Matter (RQ3)}}
+\label{subsec:ablation_eval}
+
+{\color{blue}Each ablation replaces one stage by a neutral alternative and is run on the same 30 seeds as DWDA. The replacements are: S1, a persistence forecast (last telemetry sample); S2, a partition computed once with uniform weights; S3, no candidate filtering; S4--5, a sequential latency-greedy assignment in SIL order that accounts for co-placement; S6, adoption of every change without hysteresis, cooldown or budget; and S7, the \texttt{ondemand} governor of the baselines with neither the deadline guard nor spill-over. Table~\ref{tab:ablation} and Fig.~\ref{fig:ablation}(a) show the results.
+
+Two stages account for the advantage of DWDA. Without the hysteresis of Stage~6, the planner follows every fluctuation of the forecast: migrations rise from 15 to 1092 per minute, the held tasks and state transfers raise the DMR from 6.46\,\% to 8.54\,\%, and the critical DMR rises from 6.83\,\% to 9.39\,\%. Without Stage~7, the DMR rises to 7.73\,\%, but the energy drops by 0.87~kJ to the level of the baselines. The 8\,\% energy cost of DWDA is therefore the price of the deadline guard and spill-over, and an operator can trade the two. Stages~1--3 have no significant effect on the DMR in this setting (Holm-corrected $p\geq0.25$). The LSTM forecast is 12\,\% more accurate than persistence (Section~\ref{subsec:rl_eval}), but the hysteresis absorbs the difference in placement. The candidate pool after filtering is small enough that dropping the filter changes nothing. Stages~4--5 do not pay off on the deadline metrics. The latency-greedy replacement lowers the DMR slightly (6.37\,\% against 6.46\,\%, $-0.09$~pp, Holm-corrected $p=0.014$) and the P99 latency by 21~$\mu$s. It raises the critical DMR by 0.06~pp (uncorrected $p=0.03$) and needs 2.5 times more migrations (38 against 15 per minute). The multi-objective search therefore buys placement stability, not fewer deadline misses. These results contradict the submitted ablation, which attributed the largest effects to dynamic partitioning and LSTM prediction. That ablation is withdrawn.
+
+Stateful control loops are the SCADA-specific factor behind these results. In a sensitivity run with state fetches disabled (10 seeds), i.e., treating all tasks as stateless as generic edge schedulers do, EDF Global (5.41\,\%) and DQN (5.91\,\%) miss fewer deadlines than DWDA (6.37\,\%), and DWDA's own DMR hardly changes. The per-task dispatchers win when moving a task is free. DWDA wins when moving a control loop costs a state transfer, which is the case its class-level placement and migration control are designed for.}
+
+\begin{table}[htbp]
+  \centering
+  \color{blue}
+  \caption{\color{blue}Ablation (30 seeds, same seeds as DWDA). Latency in $\mu$s, DMR in \% (paired difference to full DWDA in pp), energy in kJ over 60~s, migrations per minute; ``sig.'': Holm-corrected paired $t$-test on DMR, $\alpha=0.05$.}
+  \label{tab:ablation}
+  \scalebox{0.62}{
+  \begin{tabular}{lrrrrrrc}
+    \toprule
+    \textbf{Variant} & \textbf{Mean} & \textbf{P99} & \textbf{DMR} & \textbf{Crit.} & \textbf{Energy} & \textbf{Mig./min} & \textbf{Sig.} \\
+    \midrule
+    \input{tables/tab_ablation.tex}
+    \bottomrule
+  \end{tabular}}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_ablation.pdf}
+\caption{\revised{(a)~DMR of the ablation variants (95\,\% CI, 30 seeds); (b)~DMR versus hot-spot dwell time $D_h$ for DWDA and the three strongest baselines (10 seeds per point).}}
+\label{fig:ablation}
+\end{figure}

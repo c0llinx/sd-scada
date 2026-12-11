@@ -1,0 +1,71 @@
+\documentclass[journal, comsoc, twoside]{IEEEtran}
+
+\IEEEoverridecommandlockouts
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\graphicspath{{./}{./Images/}{./figures/}}
+\usepackage{textcomp}
+\usepackage{balance}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{multirow}
+\usepackage{orcidlink}
+\usepackage[ruled,vlined,linesnumbered]{algorithm2e}
+\makeatletter
+\providecommand\caption@documentclass{standard}
+\makeatother
+\usepackage{subcaption}
+\usepackage{pifont}
+\usepackage[utf8]{inputenc}
+\usepackage{url}
+\hyphenation{op-tical net-works semi-conduc-tor IEEE-Xplore}
+\input{revision_macros.tex}
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+\begin{document}
+
+\title{A Dynamic Workload Distribution Algorithm Based on Software-Defined SCADA Systems}
+
+\author{\IEEEauthorblockN{Love Allen Chijioke Ahakonye\orcidlink{0000-0003-2840-1693}, \revised{Collins Izuchukwu Okafor}\orcidlink{0009-0004-4658-0001}, \revised{Dong-Seong Kim}\orcidlink{0000-0002-2977-5964}, \textit{Senior Member, IEEE}}
+
+\thanks{Manuscript received (Month) (Day), 2026; revised (Month) (Day), 2026; accepted (Month) (Day), 2026.}%
+
+\thanks {This work was partly supported by Innovative Human Resource Development for Local Intellectualization program through the Institute of Information \& Communications Technology Planning \& Evaluation (IITP) grant funded by the Korean government (MSIT) (IITP-2026-RS-2020-II201612, 40\%), by the Priority Research Centers Program through the National Research Foundation of Korea (NRF) funded by the Ministry of Education, Science and Technology (2018R1A6A1A03024003, 30\%), and by the IITP (Institute of Information \& Communications Technology Planning \& Evaluation)-ITRC (Information Technology Research Center) grant funded by the Korea government (Ministry of Science and ICT)(IITP-2025-RS-2024-00438430 30\%).}
+
+\thanks {(Corresponding author: Dong-Seong Kim.) }
+
+\thanks {Love Allen Chijioke Ahakonye is with the ICT Convergence Research Center, Kumoh National Institute of Technology, Gumi 39177, South Korea (e-mail:loveahakonye@kumoh.ac.kr).}
+\thanks {Collins Izuchukwu Okafor is with the Department of IT Convergence Engineering, Kumoh National Institute of Technology, Gumi 39177, South Korea (e-mail: collinsokafor@kumoh.ac.kr).}
+\thanks {Dong-Seong Kim is with the Department of IT Convergence Engineering, and NSLab Co., Ltd., Kumoh National Institute of Technology, Gumi 39177, South Korea (e-mail: dskim@kumoh.ac.kr).}
+
+\markboth{\revised{IEEE Internet of Things Journal}, ~Vol.~00, No.~00, Month~2026}{L.A.C Ahakonye \MakeLowercase{\textit{et al.}}: A Dynamic Workload Distribution Algorithm}
+}
+\maketitle
+
+%%ABSTRACT%%
+
+\begin{IEEEkeywords}
+\revised{Software-defined SCADA, industrial control systems, workload distribution, edge computing, firm real-time scheduling, multi-objective optimization, NSGA-II, time-sensitive networking.}
+\end{IEEEkeywords}
+
+%%BODY%%
+
+\bibliographystyle{IEEEtran}
+\bibliography{newref.bib}
+
+\begin{IEEEbiography}
+[{\includegraphics[width=1in,height=1.2in,clip,keepaspectratio]{Images/Love_New_Photo.png}}]{Love Allen Chijioke Ahakonye}
+(Senior Member, IEEE) received the B.Sc. degree in mathematics/computer science from the University of Port Harcourt, Port Harcourt, Rivers, Nigeria, in 2001, the M.Sc. degree in information technology from the Federal University of Technology, Owerri, Imo, Nigeria, in 2016, and the Ph.D. degree in IT convergence engineering from the Networked System Laboratory (NSLab), Department of IT Convergence Engineering, Kumoh National Institute of Technology, Gumi, Gyeongsang, South Korea, in 2024. In 2017, she briefly worked as a Logistics Superintendent with Nigerian Petroleum Development Company until 2019, Benin, Edo, Nigeria. She is a Post-Doctoral Fellow at the ICT Convergence Research Center (ICT-CRC) and NSLab, Kumoh National Institute of Technology, Gumi, Gyeongsang, South Korea, where she has been conducting research since February 2024. She has over a decade of experience in the Nigerian oil and gas sector as a Network and System Administrator from 2002 to 2016. She is also a Post-Doctoral Researcher at ICT-CRC, Kumoh National Institute of Technology, Gumi. Her research interests are artificial intelligence (AI) applications to the Internet of Things (IoT) and Industrial IoT, supervisory control and data acquisition (SCADA), and industrial control systems (ICSs) for intrusion/anomaly detection, cybersecurity, fault detection, XAI, and manufacturing execution systems. Dr. Ahakonye is a member of the Computer Professionals Registration Council of Nigeria (CPN).
+\end{IEEEbiography}
+
+\begin{IEEEbiography}
+[{\includegraphics[width=1in,height=1.25in, clip,keepaspectratio]{Images/collins11.png}}]{Collins Izuchukwu Okafor} received his B.Eng. in Mechatronics Engineering from the Federal University of Technology, Owerri, Nigeria, in 2022. He is currently pursuing an M.Sc. in IT Convergence Engineering at Kumoh National Institute of Technology, Gumi, South Korea, as a research student in the Networked Systems Laboratory. His work focuses on post‑quantum cryptographic solutions and blockchain‑enhanced trust and privacy for IoT and V2X communications, including continuous‑variable quantum key distribution, reinforcement learning–based traffic obfuscation, and federated learning for robotic networks. He serves as a Bitcoin/Lightning Fellow at Btrust Builders and has held software engineering roles at Jaffa Technologies, ChitHub Company Limited, and Deep Technologies Limited.
+\end{IEEEbiography}
+
+\begin{IEEEbiography}
+[{\includegraphics[width=1in,height=1.25in, clip,keepaspectratio]{Images/Dong.png.jpg}}]{Dong-Seong Kim (SM'14)} received his Ph.D. degree in Electrical and Computer Engineering from Seoul National University, Seoul, Korea, in 2003. From 1994 to 2003, he worked as a full-time researcher at the ERC-ACI at Seoul National University. From March 2003 to February 2005, he served as a postdoctoral researcher at the Wireless Network Laboratory in the School of Electrical and Computer Engineering at Cornell University, NY. Between 2007 and 2009, he was a visiting professor in the Department of Computer Science at the University of California, Davis, CA. He served as Dean of IACF from 2019 to 2022. He is currently a Professor in the Department of IT Convergence Engineering at the School of Electronic Engineering, Kumoh National Institute of Technology, Gumi, South Korea. He is also the director of the KIT Convergence Research Institute and the ICT Convergence Research Center (ITRC
+and NRF advanced research center program), supported by the Korean government at Kumoh National Institute of Technology, and the director of NSLab Co., Ltd. He is a senior member of IEEE and ACM. His primary research interests include real-time IoT and smart platforms, industrial wireless control networks, networked embedded systems, Fieldbus, metaverse, and blockchain.
+\end{IEEEbiography}
+
+\end{document}

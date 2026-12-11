@@ -1,0 +1,294 @@
+\section{Related Work}
+\label{rel}
+{\color{blue}Dynamic workload scheduling for latency-critical cyber-physical systems has been studied in edge-cloud orchestration, graph-based scheduling, deterministic networking, and real-time embedded control~\cite{Kouloumpris, electronics11152464, ma2024dynamic}. This section groups the prior work into four strands and states which elements DWDA adopts from each.}
+
+\subsection{\revised{Software-Defined SCADA and Deterministic Networking}}
+{\color{blue}Industrial control architectures are moving from monolithic SCADA master stations toward software-defined and cloud-integrated operational technology (OT) infrastructures~\cite{computers13040097, enemosah2024scada}. At the communication layer, time-sensitive networking (TSN) provides synchronized timing and scheduled traffic classes (IEEE~802.1Qbv~\cite{ieee8021qbv}), and software-defined networking (SDN) provides centralized policy enforcement. Experimental SDN/TSN set-ups and software-defined TSN controllers have demonstrated bounded queuing delay and cross-domain deterministic transmission~\cite{Zunino, electronics13071246, Xue}, and frame preemption with guard-band compression further reduces the delay of time-critical frames~\cite{ZHENG2026103697}. Programmable data planes controlled through P4Runtime allow per-flow forwarding and QoS policies to be installed at run time~\cite{Zhang, Larsen}. DWDA uses these mechanisms as given: it installs forwarding entries and relies on the TSN express class for critical traffic, but it does not modify the network control plane.}
+
+\subsection{\revised{Edge Workload Orchestration and Prediction}}
+{\color{blue}Edge orchestration has traditionally relied on reactive autoscaling driven by periodic resource monitoring, such as the Kubernetes horizontal pod autoscaler~\cite{k8shpa}. Reactive scaling adapts only after the load has changed; proactive and hybrid autoscalers therefore forecast the workload~\cite{zhu2023proactive, gupta2025}, and workload prediction has been used for proactive resource allocation in large cloud-edge applications~\cite{electronics14163333}. Latency-oriented task offloading has been studied for mobile edge computing~\cite{Kim} and for industrial cloud-edge systems with heterogeneous CPUs and GPUs~\cite{Zhai}, and deadline-aware dynamic task scheduling for edge-cloud collaboration~\cite{electronics11152464}. These works treat tasks as independent and stateless; none of them accounts for the controller state that a SCADA control loop carries from one execution to the next.}
+
+\subsection{\revised{Graph Partitioning and Multi-Objective Scheduling}}
+{\color{blue}Communication locality determines latency and scalability in distributed systems, and lightweight edge-oriented partitioning has been proposed for dynamic graphs~\cite{Huang}. Multilevel graph partitioning (coarsening, initial partitioning and refinement), introduced by METIS~\cite{karypis1998fast} and extended to distributed deep multilevel partitioning~\cite{sanders2023distributed}, minimizes the edge cut under a balance constraint. For scheduling under competing objectives, NSGA-II~\cite{deb2002fast} and its variants are widely used; recent variants combine NSGA-II with Q-learning for large-scale heterogeneous multi-workflow scheduling~\cite{Wang} and with deep reinforcement learning for manufacturing scheduling~\cite{systems13080659}, and reinforcement learning is surveyed as a workflow scheduler for cloud and edge environments in~\cite{jayanetti2024}. Knee-point selection on a Pareto front~\cite{branke2004knees} provides a compromise solution without explicit objective weights.}
+
+\subsection{\revised{Real-Time, Security-Aware and Learning-Based Scheduling}}
+{\color{blue}Security-aware dynamic scheduling for cloud-based industrial applications has been formulated with a workflow-level security model and solved with particle swarm optimization~\cite{Meng}. Timing determinism itself is a security concern: attack-aware schedulers perturb task timing to mitigate timing inference attacks~\cite{sain2026}, and clock-synchronization attacks on TTEthernet can appear as nominal jitter~\cite{karami2026securing}. Time-triggered execution achieves microsecond-level jitter in distributed flight control~\cite{Kyriakakis} and bounded latency for mixed-critical avionic flows~\cite{HOTESCU}. Environment-aware real-time scheduling improves deadline satisfaction on robotic platforms~\cite{LiRED}, and energy-aware scheduling has been integrated with proactive maintenance planning in manufacturing~\cite{li2026energyaware}. AI-augmented workflow schedulers such as MCDS~\cite{Tuli} and deep Q-network schedulers~\cite{mnih2015dqn} learn placement policies for edge clouds but provide no timing guarantee. OT security guidance (NIST SP~800-82r3~\cite{stouffer2023guide} and IEC~62443~\cite{iec62443_2_1, s25030728}) constrains where control functions may run (zones and conduits), which DWDA represents as safety-zone constraints; compliance with these documents is not evaluated in this work.}
+
+\subsection{Research Gap and Positioning of This Work}
+{\color{blue}DWDA does not introduce a new optimizer, predictor or controller: LSTM forecasting, multilevel partitioning, NSGA-II, knee-point selection, hysteresis and PID control are adopted components. The work addresses a gap in how these components are combined for SD-SCADA. The edge schedulers above place independent, stateless tasks with best-effort objectives, whereas an SD-SCADA control plane must place \emph{stateful} control loops whose relocation costs a state transfer, respect SIL-dependent safety zones and TSN traffic classes, and avoid placement oscillation that would repeatedly interrupt control. The contribution is a two-timescale placement architecture that makes these SCADA constraints explicit (Section~\ref{subsec:sysmodel}), a migration rule that prices state transfer, and an evaluation that identifies which stages are responsible for the observed effect and which are not (Section~\ref{sec:evaluation}). No claim is made that DWDA is the first unified framework of this kind.}
+
+%% ============================================================
+\section{SD-SCADA Dynamic Workload Distribution Algorithm}
+\label{sec:algorithm}
+This section presents the proposed SD-SCADA dynamic workload distribution algorithm. \revised{The algorithm is a seven-stage pipeline that places SCADA task classes on edge and fog nodes so as to trade off end-to-end latency, energy, load balance and migration cost under firm real-time deadlines (Section~\ref{subsec:sysmodel}), as shown in Fig.~\ref{sys}.}
+\begin{figure*}[!t]
+    \centering
+    \includegraphics[width=.88\textwidth]{Images/SD-SCADA.png}
+    \caption{SD-SCADA System Architecture}
+    \label{sys}
+\end{figure*}
+
+\subsection{System Architecture}
+\label{subsec:architecture}
+The SD-SCADA architecture decouples the control plane from the data plane following software-defined networking (SDN) principles. The system is organized into four layers:
+\begin{itemize}
+\item \textbf{Application Layer:} Hosts user-facing services including the HMI, historian database, and analytics engine. Applications interact with the control layer exclusively through a northbound REST/gRPC API.
+\item \textbf{Control Layer:} Contains the logically centralized SD-SCADA controller that maintains a global state database and executes the seven-stage scheduling pipeline. The controller manages topology, enforces QoS policies, and installs flow rules on SDN switches.
+\item \textbf{Data Layer:} Consists of distributed edge compute nodes that aggregate telemetry from field devices, execute assigned SCADA control tasks (e.g., PID loops, interlock logic), and report resource utilization to the controller.
+\item \textbf{Network Layer:} Provides programmable, deterministic connectivity through SDN switches (Open vSwitch or P4-programmable) with Time-Sensitive Networking (TSN) extensions for bounded-latency control flows.
+\end{itemize}
+Communication between the controller and edge nodes uses mutual TLS (mTLS) over gRPC, while the controller programs SDN switches via OpenFlow~1.5 or P4Runtime. Edge nodes communicate with field devices (RTUs, PLCs, sensors, actuators) using Modbus TCP or DNP3. \revised{The controller operates on two timescales. A \emph{slow loop} runs Stages~1--6 every $T_s=0.5$~s and installs, for every task class, a primary node and up to two backup nodes as forwarding entries. A \emph{fast loop} runs Stage~7 at the telemetry period of $0.1$~s: it adjusts the DVFS level of each node and redirects a task to a backup when the primary is overloaded. Individual tasks are therefore forwarded by the data plane without a per-task controller decision.}
+
+\subsection{\revised{SCADA-Specific System Model}}
+\label{subsec:sysmodel}
+{\color{blue}\emph{Entities.} The term \emph{node} denotes a compute node $r\in\mathcal{R}$ (edge or fog server) on which tasks execute. SDN/TSN switches and field devices (PLCs, RTUs, sensors, actuators) are counted separately and are never called nodes. A \emph{zone} is the group of edge nodes, field devices and access switches of one plant cell or substation; each zone is served by one fog node (front-end processor). The cloud tier hosts historian and analytics services and is not a placement target for control tasks.
+
+\emph{Task classes.} A task is one execution of a periodic or event-driven SCADA function (\emph{Sense}, \emph{Process}, \emph{Actuate}, \emph{Monitor}, \emph{Control}) triggered by a field device. Tasks of the same type from the same zone form a \emph{class} $c=(z,k)$; the slow loop places classes, not individual tasks, so the number of decision variables is $m=5Z$ for $Z$ zones, independent of the task rate. Each type has a safety integrity level (SIL~1--4, IEC~61508~\cite{iec61508}) and an end-to-end deadline $D_c$ measured from sensing to actuation (Table~\ref{tab:workload}).
+
+\emph{SCADA constraints.} Three properties distinguish the problem from generic edge offloading. (i)~\emph{Stateful control loops}: \emph{Control}, \emph{Actuate} and \emph{Process} tasks carry loop state (integrator, interlock and filter state of 24, 12 and 32~KB). When a task executes on a node other than the one holding the latest state of its loop, the state is fetched first, which costs $25~\mu$s plus the transfer and propagation time. Placement decisions therefore change latency not only through the chosen node but also through every relocation. (ii)~\emph{Safety zones}: classes with SIL~$\geq3$ must execute inside their own zone (an edge node of the zone or the zone's fog node), mirroring the zone-and-conduit segmentation of IEC~62443. (iii)~\emph{TSN traffic classes}: SIL~$\geq3$ traffic uses the IEEE~802.1Qbv express class and all other traffic the best-effort class, independently of the scheduler.
+
+\emph{Timing requirement.} A deadline miss degrades control quality but does not by itself cause a hazard, which is handled by the safety instrumented function. The requirement is therefore \emph{firm} real-time in the sense of~\cite{buttazzo2011hard}: a late result has no value and is counted as a miss, and performance is measured by the deadline miss ratio (DMR) rather than guaranteed. DWDA does not provide a schedulability guarantee; hard real-time loops that require one remain on dedicated PLCs.}
+
+\subsection{Seven-Stage Scheduling Pipeline}
+\label{subsec:pipeline}
+
+The scheduling pipeline is invoked periodically \revised{(every $T_s = 0.5$~s)} and processes a set of SCADA \revised{task classes} $\mathcal{T} = \{t_1, \ldots, t_m\}$ to be assigned to edge compute resources $\mathcal{R} = \{r_1, \ldots, r_n\}$ over a topology graph $G = (V, E)$ subject to constraint set $\mathcal{C}$ (deadlines, safety zones, \revised{capacity}). The pipeline produces a task-to-resource mapping $S: \mathcal{T} \rightarrow \mathcal{R}$. Algorithm~\ref{alg:dwda} illustrates the process workflow.
+\begin{algorithm}[t]
+\caption{DWDA Scheduling Pipeline}
+\label{alg:dwda}
+\SetKwInOut{Input}{Input}
+\SetKwInOut{Output}{Output}
+
+\Input{Topology graph $G=(V,E)$, task \revised{classes} $\mathcal{T}$, resource set $\mathcal{R}$, constraints $\mathcal{C}$, historical telemetry $\mathcal{H}$, previous schedule $S_{\mathrm{prev}}$}
+\Output{Updated schedule $S^{*}$}
+
+\BlankLine
+\tcc{Stage 1: Predictive workload estimation}
+$\hat{\mathbf{L}} \gets \textsc{LSTM-Forecast}(\mathcal{H})$\;
+
+\tcc{Stage 2: Communication-locality partitioning}
+$\mathcal{P} \gets \textsc{Graph-Partition}(G,\hat{\mathbf{L}})$\;
+
+\tcc{Stage 3: Constraint-aware candidate generation}
+$\Omega \gets \emptyset$\;
+\ForEach{$t_i \in \mathcal{T}$}{
+    $\Omega_i \gets \{r_j \in \mathcal{R} \mid \textsc{Feasible}(t_i,r_j,\mathcal{C},\mathcal{P})\}$\;
+    $\Omega \gets \Omega \cup \Omega_i$\;
+}
+
+\tcc{Stage 4: Multi-objective optimization}
+$\mathcal{F} \gets \textsc{NSGA-II}(\Omega,\,
+\{\mathrm{latency},\mathrm{energy},\mathrm{balance},\mathrm{migration}\})$\;
+
+\tcc{Stage 5: Policy-compliant schedule selection}
+$S \gets \textsc{Select-Best}(\mathcal{F},\mathcal{C})$\;
+
+\tcc{\revised{Stage 6: Hysteresis-aware migration control (Eqs.~(\ref{eq:hysteresis})--(\ref{eq:mig_budget}))}}
+\revised{$S' \gets S_{\mathrm{prev}}$;\ \ $\mathcal{M}_c \gets \emptyset$}\;
+\revised{\ForEach{$t \in \mathcal{T}$ with $S(t)\neq S_{\mathrm{prev}}(t)$}{
+    \If{$\textsc{Migrate}(t)$ \textbf{or} $S_{\mathrm{prev}}(t)\notin\Omega_t$}{
+        $\mathcal{M}_c \gets \mathcal{M}_c \cup \{t\}$\;
+    }
+}
+sort $\mathcal{M}_c$ by $\Delta C(t)-C_{\mathrm{mig}}(t)$, infeasible incumbents first\;
+$B \gets 0$\;
+\ForEach{$t \in \mathcal{M}_c$}{
+    \If{$|\{t': S'(t')\neq S_{\mathrm{prev}}(t')\}| < M_{\max}$ \textbf{and} $B + C_{\mathrm{mig}}(t) \leq \theta_{\mathrm{mig}}$}{
+        $S'(t) \gets S(t)$;\ \ $B \gets B + C_{\mathrm{mig}}(t)$\;
+    }
+}}
+
+\tcc{Stage 7: Closed-loop runtime adaptation \revised{(fast loop, every 0.1~s)}}
+$\mathcal{M} \gets \textsc{Collect-Metrics}(S')$\;
+$\mathcal{H} \gets \mathcal{H} \cup \mathcal{M}$\;
+$S^{*} \gets \textsc{Feedback-Update}(S',\mathcal{M})$\;
+
+\Return{$S^{*}$}\;
+\end{algorithm}
+
+\subsection{\revised{Stages 1--2: Load Prediction and Graph Partitioning}}
+\label{subsec:lstm}
+\label{subsec:partition}
+
+The first stage forecasts future resource demand using a trained Long Short-Term Memory (LSTM) network\revised{~\cite{hochreiter1997lstm}}, enabling proactive scheduling decisions before demand peaks materialize. \revised{For each node $r$, a sliding window of the past $H=20$ telemetry samples (2~s) is maintained as input features $\mathbf{X} \in \mathbb{R}^{H \times d}$ with $d=3$: the node's CPU demand normalized to $f_{\max}$, its first difference, and its queue length. Memory, network and disk utilization are not modelled in the evaluation and are therefore not used as features.} The LSTM processes the input sequence through its gating mechanism. At each time step $\tau$, the hidden state $\mathbf{h}_\tau$ and cell state $\mathbf{c}_\tau$ are updated as Equation~\ref{eq:lstm}.
+\begin{equation}
+\begin{aligned}
+\mathbf{f}_\tau &= \sigma(\mathbf{W}_f [\mathbf{h}_{\tau-1}, \mathbf{x}_\tau] + \mathbf{b}_f), \\
+\mathbf{i}_\tau &= \sigma(\mathbf{W}_i [\mathbf{h}_{\tau-1}, \mathbf{x}_\tau] + \mathbf{b}_i), \\
+\tilde{\mathbf{c}}_\tau &= \tanh(\mathbf{W}_c [\mathbf{h}_{\tau-1}, \mathbf{x}_\tau] + \mathbf{b}_c), \\
+\mathbf{c}_\tau &= \mathbf{f}_\tau \odot \mathbf{c}_{\tau-1} + \mathbf{i}_\tau \odot \tilde{\mathbf{c}}_\tau, \\
+\mathbf{o}_\tau &= \sigma(\mathbf{W}_o [\mathbf{h}_{\tau-1}, \mathbf{x}_\tau] + \mathbf{b}_o), \\
+\mathbf{h}_\tau &= \mathbf{o}_\tau \odot \tanh(\mathbf{c}_\tau),
+\end{aligned}
+\label{eq:lstm}
+\end{equation}
+where $\sigma(\cdot)$ is the sigmoid function, $\odot$ denotes element-wise multiplication, and $\mathbf{W}_f, \mathbf{W}_i, \mathbf{W}_c, \mathbf{W}_o$ are learnable weight matrices for the forget, input, cell candidate, and output gates, respectively. \revised{The final hidden state $\mathbf{h}_H$ is passed through a linear decoder that predicts the change of demand over the next $F=5$ samples (one period $T_s$) relative to the last observation $x_{H,1}$, in Equation~\ref{eq:lstm_decode}.}
+\begin{equation}
+\revised{\hat{\mathbf{y}} = \mathrm{clip}_{[0,1]}\big(x_{H,1}\mathbf{1}_F + \mathbf{W}_{\mathrm{dec}} \mathbf{h}_H + \mathbf{b}_{\mathrm{dec}}\big) \in [0, 1]^{F},}
+\label{eq:lstm_decode}
+\end{equation}
+\revised{and the forecast used by Stages~2--5 is the mean of $\hat{\mathbf{y}}$. The network has two layers of 32 hidden units (13,349 parameters), is shared by all nodes, is trained offline with Adam (learning rate $2\times10^{-3}$, batch 512, 12 epochs, mean-squared error) on telemetry recorded on training seeds that are disjoint from the evaluation seeds, and is frozen during evaluation. An exponential moving average (EMA, $\alpha=0.4$) replaces the LSTM whenever the running average of its measured inference time exceeds a budget of 2~ms (0.4\,\% of $T_s$).}
+
+The second stage partitions the topology graph $G = (V, E)$ into $k = \lceil |V| / k_{\max} \rceil$ balanced subgraphs \revised{($k_{\max}=4$)} to localize communication and reduce cross-partition traffic. The partitioner follows a three-phase multilevel approach inspired by METIS~\cite{karypis1998fast}. \revised{Edge weights encode communication affinity, $w(u,v)=\gamma_{uv}\cdot 100/d(u,v)$, where $d(u,v)$ is the one-way delay in $\mu$s and $\gamma_{uv}=2.8$ inside a zone and $0.35$ across zones; vertex weights are the Stage-1 forecasts.}
+
+\textbf{Phase~1 - Coarsening.} The graph is progressively coarsened through heavy-edge matching. At each level, vertices connected by the heaviest edges are contracted into super-vertices, reducing the graph size while preserving the communication structure in Equation~\ref{eq:coarsen}.
+\begin{equation}
+G^{(\ell+1)} = \textsc{Contract}(G^{(\ell)}, \textsc{HeavyEdgeMatch}(G^{(\ell)})),
+\label{eq:coarsen}
+\end{equation}
+where coarsening continues until $|V(G^{(\ell)})| \leq \revised{\max(2k,8)}$.
+
+\textbf{Phase~2 - Initial Partitioning.} On the coarsest graph $G^{(L)}$, a greedy \revised{assignment places super-vertices in decreasing order of weight into the block with the strongest connection and the lowest load, producing} an initial $k$-way partition that approximately minimizes edge cut while maintaining balance in Equation~\ref{eq:balance}.
+\begin{equation}
+\revised{\textsc{Balance}(\Pi) = \frac{\max_j \sum_{v\in V_j}\hat{L}_v}{\sum_{v\in V}\hat{L}_v/k} \leq 1 + \epsilon_{\mathrm{bal}},}
+\label{eq:balance}
+\end{equation}
+where $\Pi = \{V_1, \ldots, V_k\}$ is the partition and $\epsilon_{\mathrm{bal}}$ \revised{$=0.25$} is the allowed imbalance tolerance\revised{, measured on the predicted load $\hat{L}_v$}.
+
+\textbf{Phase~3 - Refinement.} \revised{Boundary vertices of the original graph are moved by Kernighan--Lin/Fiduccia--Mattheyses-style passes (at most four).} For each boundary vertex $v$, the swap gain is computed as in Equation~\ref{eq:kl_gain}.
+\begin{equation}
+\textsc{Gain}(v, p_{\mathrm{from}}, p_{\mathrm{to}}) = \sum_{u \in N(v) \cap V_{p_{\mathrm{to}}}} w(v,u) - \sum_{u \in N(v) \cap V_{p_{\mathrm{from}}}} w(v,u),
+\label{eq:kl_gain}
+\end{equation}
+\revised{and a move is accepted if it does not violate Equation~\ref{eq:balance} and its gain plus a load-balance credit is positive. Because the vertex weights are forecasts, a node that is predicted to become hot can leave its block, which changes the candidate pool of the zone in Stage~3. The partition is recomputed every period; in the static-partition ablation it is computed once with uniform weights.}
+
+\subsection{\revised{Stages 3--5: Candidate Filtering, NSGA-II and Selection}}
+\label{subsec:filter}
+\label{subsec:nsga}
+\label{subsec:select}
+
+The third stage prunes the combinatorial search space by eliminating infeasible task-resource pairings before optimization. \revised{The problem decomposes by zone: the candidate pool of zone $z$ is the set of edge and fog nodes in the blocks of $\Pi$ that contain an edge node of $z$, plus the zone's fog node.} For each \revised{class $t$ of zone $z$} and resource $r$ \revised{in the pool}, the pair $(t, r)$ is retained only if all hard constraints are satisfied in Equation~\ref{eq:constraints}.
+\begin{equation}
+\revised{
+\begin{aligned}
+\hat{L}(t, r) &\leq D_t, \\
+\hat{\rho}_r + \Delta\rho_{t,r} &\leq 0.9, \\
+r &\in \mathcal{Z}(t) \quad \text{if } \mathrm{SIL}(t)\geq 3,
+\end{aligned}}
+\label{eq:constraints}
+\end{equation}
+\revised{where $\hat{L}(t,r)$ is the latency estimate of Equation~\ref{eq:latency_model} evaluated with the Stage-1 forecast $\hat{\rho}_r$ and averaged over the zone's source edge nodes, $\Delta\rho_{t,r}=\lambda_t \bar{s}_{t,r}/n^{\mathrm{core}}_r$ is the utilization added by the class (arrival rate $\lambda_t$, estimated per period by an EMA of observed arrivals), and $\mathcal{Z}(t)$ is the safety zone of Section~\ref{subsec:sysmodel}. If no candidate is feasible, the two candidates with the lowest $\hat{L}$ are retained.}
+
+The fourth stage finds Pareto-optimal scheduling solutions using the Non-dominated Sorting Genetic Algorithm~II (NSGA-II)~\cite{deb2002fast}. \revised{For the $m_z=5$ classes of zone $z$, a chromosome assigns one pool node to each class, and four objectives are simultaneously minimized in Equation~\ref{eq:objectives}.}
+\begin{equation}
+\revised{
+\begin{aligned}
+f_1(\mathbf{S}) &= \max_{t} \frac{\hat{L}(S(t), t)}{D_t} & \text{(worst latency ratio)}, \\
+f_2(\mathbf{S}) &= \sum_{t} \lambda_t T_s\, E_{\mathrm{dyn}}(t, S(t)) & \text{(dynamic energy)}, \\
+f_3(\mathbf{S}) &= \frac{\sigma(\{\rho_r(\mathbf{S})\}_{r \in \mathcal{R}_z})}{\bar{\rho}(\mathbf{S})} & \text{(load imbalance)}, \\
+f_4(\mathbf{S}) &= \sum_{t} \mathbb{I}[S(t) \neq S_{\mathrm{prev}}(t)] & \text{(migrations)},
+\end{aligned}}
+\label{eq:objectives}
+\end{equation}
+where \revised{$\hat{L}$ includes the co-placement effect through $\rho_r(\mathbf{S})=\hat{\rho}_r+\sum_{t:S(t)=r}\Delta\rho_{t,r}$ (first-order expansion), $E_{\mathrm{dyn}}(t,r)$ is the dynamic energy of one task of class $t$ on $r$ from Equation~\ref{eq:power}, $\mathcal{R}_z$ is the candidate pool,} $\sigma(\cdot)$ is the standard deviation, and $\bar{\rho}(\cdot)$ is the mean utilization.
+
+\revised{The evolutionary loop uses population $P=40$ and $G_{\max}=30$ generations per zone sub-problem. The initial population contains the latency-greedy, the energy-greedy and the incumbent assignment, and random feasible individuals. Each generation applies binary tournament selection on (rank, crowding distance), uniform crossover ($p_c=0.9$) and mutation ($p_m = 1/m_z$); genes are drawn only from the Stage-3 feasible lists, so no repair is needed. Duplicates are removed before elitist environmental selection. These values are smaller than the $P=100$, $G_{\max}=200$ stated in the submitted version: Section~\ref{subsec:nsga_eval} compares NSGA-II with the exact Pareto front obtained by enumeration and shows that larger settings do not improve the front materially.}
+
+From the Pareto front, a single solution is selected using a knee-point method\revised{~\cite{branke2004knees}} that identifies the solution with maximum distance to the hyperplane connecting the extreme points in Equation~\ref{eq:knee}.
+\begin{equation}
+S^* = \arg\max_{s \in \mathcal{P}} \mathrm{dist}(s, \mathcal{H}(\mathcal{P}_{\mathrm{extreme}})),
+\label{eq:knee}
+\end{equation}
+where $\mathcal{P}$ is the Pareto front and $\mathcal{H}(\cdot)$ is the hyperplane through extreme points\revised{, computed on min-max normalized objectives, with the distance taken on the side of the ideal point. If the extreme points are linearly dependent, the hyperplane $\sum_i \hat{f}_i=\mathrm{const}$ through their centroid is used.} This selection balances all objectives without requiring explicit weight specification. When operator preferences are available, \revised{or in DWDA-RL (Section~\ref{subsec:rl}),} a weighted-compromise method can be used in place of Equation~\ref{eq:weighted}.
+\begin{equation}
+S^* = \arg\min_{s \in \mathcal{P}} \sum_{i=1}^{4} w_i \cdot \hat{f}_i(s),
+\label{eq:weighted}
+\end{equation}
+where $\hat{f}_i$ denotes the normalized objective value and $w_i$ is the operator-specified weight.
+
+\subsection{\revised{Stages 6--7: Migration Control and Feedback}}
+\label{subsec:migration}
+\label{subsec:pid}
+
+The sixth stage determines which tasks should be migrated to their newly assigned resources. To prevent oscillatory behavior (thrashing), a hysteresis mechanism requires a minimum improvement threshold $\eta = 15\%$ before approving migration in Equation~\ref{eq:hysteresis}.
+\begin{equation}
+\textsc{Migrate}(t) = \begin{cases}
+\textsc{True} & \text{if } \revised{\Delta C(t)} > \eta \text{ and } t_{\mathrm{cool}} \text{ expired}, \\
+\textsc{False} & \text{otherwise},
+\end{cases}
+\label{eq:hysteresis}
+\end{equation}
+where \revised{$\Delta C(t)=(C_{\mathrm{old}}(t)-C_{\mathrm{new}}(t))/C_{\mathrm{old}}(t)$ is the relative improvement, $C(t)=\hat{L}(t,r)/D_t+0.25\,E_{\mathrm{dyn}}(t,r)/\max_{r'}E_{\mathrm{dyn}}(t,r')$ combines latency and energy cost, evaluated with the current forecast for the incumbent and the new node,} and $t_{\mathrm{cool}} = 3 T_s$ is the cooldown period after a previous migration. The migration cost is estimated as the state transfer time \revised{normalized by the deadline} in Equation~\ref{eq:mig_cost}.
+\begin{equation}
+\revised{C_{\mathrm{mig}}(t) = \frac{25~\mu\mathrm{s}+|s_t|/B(r_{\mathrm{from}}, r_{\mathrm{to}}) + d(r_{\mathrm{from}}, r_{\mathrm{to}})}{D_t},}
+\label{eq:mig_cost}
+\end{equation}
+where $|s_t|$ is the task checkpoint size and $B(\cdot)$ is the available bandwidth between source and destination. \revised{Equations~(\ref{eq:hysteresis}) and~(\ref{eq:mig_cost}) act at two levels, which resolves the inconsistency of the submitted Algorithm~1. Equation~(\ref{eq:hysteresis}) is a per-class admission test. The per-class costs are then aggregated additively over the set $\mathcal{M}_a$ of approved migrations, and the period-level budget}
+\begin{equation}
+\revised{\textsc{MigrationCost}(\Delta S)=\sum_{t\in\mathcal{M}_a} C_{\mathrm{mig}}(t) \leq \theta_{\mathrm{mig}},}
+\label{eq:mig_budget}
+\end{equation}
+\revised{with $\theta_{\mathrm{mig}}=1$, together with the cap $|\mathcal{M}_a|\leq M_{\max}=5$, bounds the transient disruption of one period. Candidates are admitted greedily in decreasing order of net benefit $\Delta C(t)-C_{\mathrm{mig}}(t)$, where $\Delta C(t)$ is the relative improvement of Equation~(\ref{eq:hysteresis}). A class whose incumbent node has become infeasible (Equation~\ref{eq:constraints}) bypasses $\eta$ and the cooldown but still counts against the budget. While its state is transferred, the tasks of a migrating class are held at the ingress switch, so the simulator charges the transfer time to the tasks that arrive during it.}
+
+The final stage applies a PID controller to fine-tune resource allocations based on observed deviations from target utilization. For each resource $r$, the control signal is Equation~\ref{eq:pid}.
+\begin{equation}
+u_r(t) = K_p \cdot e_r(t) + K_i \cdot \int_0^t e_r(\tau)\, d\tau + K_d \cdot \frac{de_r(t)}{dt},
+\label{eq:pid}
+\end{equation}
+where \revised{$e_r(t) = \rho_r(t)-\rho_{\mathrm{target}}$} is the utilization error with target $\rho_{\mathrm{target}} = 0.70$, and the PID gains are $(K_p, K_i, K_d) = (0.5, 0.1, 0.05)$. \revised{The submitted version defined the error with the opposite sign, which in combination with Equation~(\ref{eq:dvfs}) would lower the frequency of an overloaded node; the sign has been corrected. The gains were fixed before the evaluation and are not tuned; their sensitivity is reported in Section~\ref{subsec:pid_eval}.} Anti-windup clamping bounds the integral term to $[-I_{\max}, I_{\max}]$ \revised{with $I_{\max}=0.5$}, and the control output adjusts the CPU frequency allocation in Equation~\ref{eq:dvfs}.
+\begin{equation}
+f_r^{\mathrm{cpu}} \gets \revised{\max\!\Big(}\mathrm{clamp}\!\big(f_r^{\mathrm{cpu}} \cdot (1 + u_r(t)),\; f_{\min},\; f_{\max}\big)\revised{,\; f_r^{\mathrm{guard}}\Big)}.
+\label{eq:dvfs}
+\end{equation}
+\revised{The result is rounded to the nearest of five DVFS levels $\{0.6,0.7,0.8,0.9,1.0\}f_{\max}$. The deadline guard $f_r^{\mathrm{guard}}$ is the lowest level at which every class whose primary is $r$ satisfies $\hat{L}\leq0.85\,D_t$; it prevents the energy-oriented PID from slowing down a node that hosts critical loops. The fast loop also implements \textsc{Feedback-Update} of Algorithm~\ref{alg:dwda}: when the last reported utilization of a class's primary exceeds $0.85$, its next task is forwarded to the backup with the lowest $\hat{L}$, if that estimate is lower than the primary's. This spill-over changes the forwarding of single tasks and is not a migration.}
+
+\subsection{End-to-End Latency Model}
+\label{subsec:latency_model}
+
+The latency estimator decomposes end-to-end latency into six additive components, as shown in Equation~\ref{eq:latency_model}.
+\begin{equation}
+L_{\mathrm{e2e}}(t, r) = L_{\mathrm{sense}} + L_{\mathrm{net}}^{\uparrow} + L_{\mathrm{queue}} + L_{\mathrm{exec}} + L_{\mathrm{net}}^{\downarrow} + L_{\mathrm{actuate}},
+\label{eq:latency_model}
+\end{equation}
+where $L_{\mathrm{sense}}$ and $L_{\mathrm{actuate}}$ are field device latencies, $L_{\mathrm{net}}^{\uparrow}$ and $L_{\mathrm{net}}^{\downarrow}$ are uplink and downlink network latencies (including propagation, serialization, and TSN scheduling), $L_{\mathrm{exec}}$ is the task execution time scaled by the DVFS setting, and $L_{\mathrm{queue}}$ is the queueing delay \revised{caused by the co-located background workload of the node. It} is modeled using an M/G/1 approximation\revised{~\cite{kleinrock1975queueing}} in Equation~\ref{eq:mg1}.
+\begin{equation}
+L_{\mathrm{queue}} = \revised{\begin{cases}\rho_r \bar{s}, & \mathrm{SIL}\geq 3,\\[2pt] \dfrac{\rho_r \cdot \bar{s} \cdot (1 + C_s^2)}{2(1 - \rho_r)}, & \mathrm{SIL}\leq 2,\end{cases}}
+\label{eq:mg1}
+\end{equation}
+where $\rho_r$ is the resource utilization, $\bar{s}$ is the mean service time \revised{of a background job ($80~\mu$s on an edge core at $f_{\max}$, scaled by node speed and frequency)}, and $C_s^2$ is the squared coefficient of variation of the service time. \revised{Critical tasks have priority over background work and wait only for the residual of the job in service. Background service times are exponential ($C_s^2=1$). The simulator draws the waiting time from the corresponding distribution rather than using its mean.}
+
+\subsection{DVFS-Aware Energy Model}
+\label{subsec:energy}
+
+The power consumption of each edge node is modeled using a DVFS-aware linear interpolation in Equation~\ref{eq:power}.
+\begin{equation}
+P(r, \rho) = P_{\mathrm{idle}} + (P_{\mathrm{peak}} - P_{\mathrm{idle}}) \cdot \rho \cdot \alpha_{\mathrm{dvfs}}(f_r^{\mathrm{cpu}}),
+\label{eq:power}
+\end{equation}
+where $P_{\mathrm{idle}}$ and $P_{\mathrm{peak}}$ are the idle and peak power draws, $\rho$ is the node utilization \revised{at the current frequency}, and $\alpha_{\mathrm{dvfs}}$ \revised{$=(f_r^{\mathrm{cpu}}/f_{\max})^3$ is the DVFS scaling factor, which follows from dynamic power $\propto fV^2$ with $V\propto f$~\cite{lesueur2010dvfs}. Because $\rho$ scales with $1/f$ for a fixed amount of work, the energy of that work scales with $f^2$. The cluster energy over an interval of length $T$ is $E=\int_0^T\sum_r P(r,\rho_r)\,dt$; it is integrated at the 0.1-s telemetry period, so the reported average power, total energy and energy per task satisfy $E = \bar{P}\,T$ by construction.}
+
+\subsection{\revised{Reinforcement Learning Enhancement (DWDA-RL)}}
+\label{subsec:rl}
+
+\revised{DWDA-RL is an optional variant that replaces the knee point of Stage~5 by Equation~(\ref{eq:weighted}) with weights chosen by a Proximal Policy Optimization (PPO) agent~\cite{schulman2017ppo}. All other stages are identical to DWDA, so DWDA (knee point, no RL) and DWDA-RL differ in exactly one component. ``DWDA'' without qualifier denotes the knee-point configuration, which is the proposed scheme. The submitted version also used the label ``SD-SCADA'' for the proposed scheme; that label now refers only to the architecture.} The agent observes a state vector encoding current utilization, queue depths, and recent latency statistics, and outputs a continuous action vector that modulates the weights for the next scheduling cycle. \revised{\emph{State} (9 values, normalized): mean, standard deviation and maximum of the forecast demand of edge and fog nodes; mean and maximum queue length; total class arrival rate; DMR, P99 latency and energy of the previous period. \emph{Action}: a 4-dimensional Gaussian sample mapped to $\{w_i\}$ by a softmax. \emph{Reward}}, observed over the period that follows the decision, in Equation~\ref{eq:reward}.
+\begin{equation}
+\revised{r_t = -\alpha_L \frac{L_{p99}(t)}{1~\mathrm{ms}} - \alpha_E \frac{E(t)}{E_{\mathrm{ref}}} + \beta\, \mathbb{I}[\mathrm{DMR}(t) = 0] - \kappa\,\mathrm{DMR}(t),}
+\label{eq:reward}
+\end{equation}
+where $\alpha_L$ and $\alpha_E$ weight the latency and energy penalties, $\beta$ provides a bonus for zero deadline misses\revised{, and $\kappa$ penalizes the miss ratio itself, because with tens of tasks per period the indicator alone is almost always zero. The values are $\alpha_L=1$, $\alpha_E=0.5$, $E_{\mathrm{ref}}=400~\mathrm{W}\cdot T_s$, $\beta=0.5$, $\kappa=5$. The actor and critic share two hidden layers of 64 tanh units; training uses Adam (learning rate $3\times10^{-4}$), clipping ratio 0.2, discount $\gamma=0.9$, GAE $\lambda=0.95$, entropy coefficient 0.01, gradient-norm clipping 0.5, and six epochs per update over the decisions of four episodes. An episode is a 12-s simulation with 24 decisions at a load drawn uniformly from $[0.7,1.6]$ on training seeds 8000--8029. The policy is evaluated deterministically (mean action) on the evaluation seeds.} When the RL agent is disabled, the system defaults to the knee-point selection with no hot-path overhead.
+
+\subsection{Complexity Analysis}
+\label{subsec:complexity}
+
+Table~\ref{tab:stage_complexity} summarizes the per-stage time complexity.
+
+\begin{table}[htbp]
+\centering
+\caption{Per-stage time complexity of the \revised{DWDA} scheduling pipeline.}
+\label{tab:stage_complexity}
+\begin{tabular}{clc}
+\toprule
+\textbf{Stage} & \textbf{Algorithm} & \textbf{Time Complexity} \\
+\midrule
+1 & LSTM Load Prediction & \revised{$O(n \cdot H \cdot h^2)$} \\
+2 & METIS Graph Partitioning & \revised{$O(n^3)$ (dense matrices)} \\
+3 & Candidate Filtering & \revised{$O(Z \cdot m_z \cdot |\mathcal{R}_z|)$} \\
+4 & NSGA-II Optimization & \revised{$O(Z \cdot G_{\max} \cdot q \cdot (2P)^2)$} \\
+5 & Solution Selection & \revised{$O(Z \cdot |\mathcal{P}| \cdot q)$} \\
+6 & Migration Decision & $O(m \log m)$ \\
+7 & PID Feedback Control & $O(n)$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\revised{Here, $n = |\mathcal{R}|$ is the number of compute nodes, $Z$ the number of zones, $m=5Z$ the number of classes, $m_z=5$ the classes per zone, $|\mathcal{R}_z|$ the size of a zone's candidate pool (bounded by $2k_{\max}+1$), $H$ the LSTM lookback window, $h$ the hidden size, $p\leq4$ the number of refinement passes, $P$ the NSGA-II population size, $G_{\max}$ the generation count, and $q=4$ the number of objectives. Because $|\mathcal{R}_z|$ and $m_z$ do not grow with $n$ and $Z\propto n$, the per-zone decomposition makes Stages~3--5 linear in $n$; Stage~2 is implemented with a dense affinity matrix: the first coarsening level multiplies $n\times n$ matrices ($O(n^3)$) and each refinement pass costs $O(n^2)$; a sparse implementation would reduce this to $O(|E|\log|E|)$ per level. Section~\ref{subsec:scal_eval} reports measured times.}
