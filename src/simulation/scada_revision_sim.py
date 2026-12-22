@@ -1679,7 +1679,7 @@ def measure_batch_decision_time(
     deadlines = rng.uniform(350.0, 1500.0, size=m)
     execs = rng.uniform(50.0, 400.0, size=m)
 
-    k_parts = max(2, int(math.ceil(n / 8)))
+    k_parts = max(1, int(math.ceil(n / 4)))
     part_size = max(2, n // k_parts)
 
     times_us: List[float] = []
@@ -1693,8 +1693,9 @@ def measure_batch_decision_time(
                 if e_idx <= s_idx:
                     continue
                 sub_l = pred[s_idx:e_idx]
-                cand_scores = np.outer(execs[:4], 1.0 / np.maximum(0.2, 1.0 - sub_l))
-                _ = np.argmin(cand_scores, axis=1)
+                cand_scores = np.outer(execs[:5], 1.0 / np.maximum(0.2, 1.0 - sub_l))
+                _ = np.argsort(cand_scores, axis=1)
+            _ = np.argsort(pred)  # O(N log N) migration priority ordering
             _ = 0.5 * (0.70 - pred)
 
         elif algorithm == "EDF Global":

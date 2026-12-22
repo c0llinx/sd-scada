@@ -385,16 +385,17 @@ def plot_scalability_figures(master: Dict) -> None:
 
     # fig_5b: P99 latency scaling across N
     fig, ax = plt.subplots(figsize=(4.5, 2.8))
-    for alg in ["DWDA-RL", "DWDA", "EDF Global", "K8s HPA", "Round Robin", "Static Partition"]:
+    for alg in ["DWDA-RL", "DWDA", "EDF Global", "DQN Scheduler", "Round Robin", "Least Loaded", "Static Partition", "Traditional SCADA"]:
         ys = [sc[alg]["scales"][k]["p99_lat_us"] for k in s_keys]
         ax.plot(scales, ys, marker="s", ms=4, lw=2.0 if alg in ("DWDA", "DWDA-RL") else 1.2, color=PALETTE[alg], label=SHORT_LABELS[alg])
     ax.axhline(1000.0, color="red", ls="--", lw=0.9, label="1 ms Bound")
     ax.set_xscale("log")
+    ax.set_ylim(650, 3100)
     ax.set_xticks(scales, [str(n) for n in scales])
     ax.set_xlabel("Number of Compute Nodes $N$")
     ax.set_ylabel("P99 End-to-End Latency ($\\mu$s)")
     ax.set_title("Data-Plane P99 Latency Across Cluster Scales")
-    ax.legend(ncol=2, fontsize=6.8)
+    ax.legend(ncol=2, fontsize=6.2, loc="upper left")
     save_fig(fig, "fig_5b_latency_p99_scaling.png")
 
     # fig_5d: Control-plane communication overhead
@@ -579,15 +580,16 @@ def plot_energy_rl_scenario_stats_figures(master: Dict, samples: Dict) -> None:
     ax.legend(ncol=2, fontsize=6.5, loc="lower right")
     save_fig(fig, "fig_8a_energy_pareto.png")
 
-    # fig_8b: Dynamic energy per task
+    # fig_8b: System energy per completed task
     fig, ax = plt.subplots(figsize=(4.5, 2.8))
-    e_algs = ["DWDA-RL", "DWDA", "K8s HPA", "Static Partition", "EDF Global", "DQN Scheduler", "Least Loaded", "Round Robin", "Traditional SCADA"]
-    vals = [main[a]["dyn_energy_mj_per_task"]["mean"] for a in e_algs]
-    cis = [main[a]["dyn_energy_mj_per_task"]["ci95"] for a in e_algs]
+    e_algs = ["DWDA-RL", "DWDA", "EDF Global", "Least Loaded", "K8s HPA", "Static Partition", "Round Robin", "Traditional SCADA", "DQN Scheduler"]
+    vals = [main[a]["sys_energy_mj_per_task"]["mean"] for a in e_algs]
+    cis = [main[a]["sys_energy_mj_per_task"]["ci95"] for a in e_algs]
     ax.bar([SHORT_LABELS[a] for a in e_algs], vals, yerr=cis, capsize=2.5, color=[PALETTE[a] for a in e_algs])
+    ax.set_ylim(350, 530)
     ax.set_xticks(range(len(e_algs)), [SHORT_LABELS[a] for a in e_algs], rotation=28, ha="right")
-    ax.set_ylabel("Dynamic Task Energy (mJ/task)")
-    ax.set_title("Mean Dynamic Compute Energy per Task")
+    ax.set_ylabel("System Energy per Task (mJ/task)")
+    ax.set_title("Amortized Cluster Energy per Completed Task")
     save_fig(fig, "fig_8b_energy_per_task.png")
 
     # fig_8c: 60s Power timeseries

@@ -232,7 +232,7 @@ class LoadPredictor:
     # Prediction
     # ------------------------------------------------------------------
 
-    def predict(self, node_id: str, horizon: int = 10) -> np.ndarray:
+    def predict(self, node_id: str, horizon: Optional[int] = None) -> np.ndarray:
         """Predict future utilization for a single node.
 
         Uses the LSTM if sufficient history exists and inference fits within
@@ -246,6 +246,8 @@ class LoadPredictor:
             1-D numpy array of length *horizon* with predicted utilization
             values in ``[0.0, 1.0]``.
         """
+        if horizon is None:
+            horizon = self._horizon
         if horizon <= 0:
             return np.array([], dtype=np.float64)
 
@@ -292,7 +294,7 @@ class LoadPredictor:
     # Incremental training
     # ------------------------------------------------------------------
 
-    def retrain(self) -> float:
+    def retrain(self, node_id: Optional[str] = None) -> float:
         """Perform one incremental training epoch on recent data.
 
         Collects training sequences from all nodes that have sufficient

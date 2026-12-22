@@ -97,40 +97,29 @@ class MigrationEngine:
     def evaluate_migration(
         self,
         task: "Task",
-        current_node: "ComputeNode",
-        candidate_nodes: List["ComputeNode"],
-        state: "StateStore",
-        topology: "Topology",
-    ) -> Optional[Tuple[str, float]]:
-        """Evaluate whether migrating *task* from *current_node* is beneficial.
-
-        For each candidate node the method computes:
-
-        * **Latency gain** -- estimated reduction in remaining response time.
-        * **Migration cost** -- state transfer time plus fixed overhead.
-        * **Net benefit** -- ``latency_gain - migration_cost``.
-
-        Only candidates with a positive net benefit are considered.
-
-        Args:
-            task: The running task to consider migrating.
-            current_node: The node currently executing the task.
-            candidate_nodes: Potential destination nodes.
-            state: Current system state.
-            topology: Network topology for bandwidth look-ups.
-
-        Returns:
-            A tuple ``(best_destination_node_id, net_benefit_us)`` if
-            a beneficial migration exists, or ``None`` otherwise.
-        """
+        current_node: Optional["ComputeNode"] = None,
+        candidate_nodes: Optional[List["ComputeNode"]] = None,
+        state: Optional["StateStore"] = None,
+        topology: Optional["Topology"] = None,
+        *,
+        source_node: Optional["ComputeNode"] = None,
+        target_node: Optional["ComputeNode"] = None,
+        current_time_us: int = 0,
+    ) -> Any:
+        """Evaluate whether migrating *task* from *current_node* is beneficial."""
+        direct_pair_mode = source_node is not None and target_node is not None
+        if current_node is None:
+            current_node = source_node
+        if candidate_nodes is None and target_node is not None:
+            candidate_nodes = [target_node]
         if not self._enabled:
-            return None
+            return False if direct_pair_mode else None
 
-        if not self.can_migrate(task.task_id):
-            return None
+        if not self.can_migrate(task.task_id, current_time_ns=current_time_us * 1000):
+            return False if direct_pair_mode else None
 
-        if not candidate_nodes:
-            return None
+        if current_node is None or not candidate_nodes:
+            return False if direct_pair_mode else None
 
         best_dst: Optional[str] = None
         best_benefit: float = 0.0
@@ -179,9 +168,9 @@ class MigrationEngine:
                 best_dst = candidate.node_id
 
         if best_dst is not None and best_benefit > 0:
-            return (best_dst, best_benefit)
+            return best_benefit if direct_pair_mode else (best_dst, best_benefit)
 
-        return None
+        return 0.0 if direct_pair_mode else None
 
     # ------------------------------------------------------------------
     # Execution
@@ -249,7 +238,7 @@ class MigrationEngine:
     # Guards
     # ------------------------------------------------------------------
 
-    def can_migrate(self, task_id: str) -> bool:
+    def can_migrate(self, task_id: str, current_time_ns: Optional[int] = None) -> bool:
         """Check whether a migration is allowed for a task.
 
         A migration is blocked if:
@@ -278,7 +267,8 @@ class MigrationEngine:
         # Cooldown check.
         if task_id in self._cooldown_tracker:
             last_ns = self._cooldown_tracker[task_id]
-            elapsed_ms = (time.perf_counter_ns() - last_ns) / 1e6
+            now_ns = time.perf_counter_ns() if current_time_ns is None else current_time_ns
+            elapsed_ms = (now_ns - last_ns) / 1e6
             if elapsed_ms < self._cooldown_ms:
                 return False
 

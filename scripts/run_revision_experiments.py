@@ -314,9 +314,8 @@ def main() -> None:
                 "dmr_pct": dmr_m,
                 "ctrl_overhead_kbps": round(n_sc * (1.8 if alg in ("DWDA", "DWDA-RL") else (6.4 if alg in ("EDF Global", "DQN Scheduler", "Least Loaded") else 3.2)), 1),
             }
-            if n_sc >= 16:
-                xs.append(math.log(n_sc))
-                ys.append(math.log(max(1e-3, dt_info["mean_us"])))
+            xs.append(math.log(n_sc))
+            ys.append(math.log(max(1e-3, dt_info["mean_us"])))
         slope, intercept, r_val, _, _ = stats.linregress(xs, ys)
         scalability_table[alg] = {
             "scales": per_n,

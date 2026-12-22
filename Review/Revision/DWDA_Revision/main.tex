@@ -1,0 +1,1008 @@
+\documentclass[journal, comsoc, twoside]{IEEEtran}
+
+\IEEEoverridecommandlockouts
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\graphicspath{{./}{./Images/}{./Images/figures/}}
+\usepackage{textcomp}
+\usepackage{balance}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{multirow}
+\usepackage{orcidlink}
+\usepackage[ruled,vlined,linesnumbered]{algorithm2e}
+\makeatletter
+\providecommand\caption@documentclass{standard}
+\makeatother
+\usepackage{subcaption}
+\usepackage{pifont}
+\usepackage[utf8]{inputenc}
+
+\input{revision_macros}
+
+\hyphenation{op-tical net-works semi-conduc-tor IEEE-Xplore}
+\hbadness=10000
+\vbadness=10000
+\hfuzz=20pt
+\vfuzz=20pt
+
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+
+\begin{document}
+
+\title{A Dynamic Workload Distribution Algorithm Based on Software-Defined SCADA Systems}
+
+\author{\IEEEauthorblockN{Love Allen Chijioke Ahakonye\orcidlink{0000-0003-2840-1693}, \revised{Collins Izuchukwu Okafor}\orcidlink{0009-0004-4658-0001}, and \revised{Dong-Seong Kim}\orcidlink{0000-0002-2977-5964}, \textit{Senior Member, IEEE}}
+
+\thanks{Manuscript received (Month) (Day), 2026; revised (Month) (Day), 2026; accepted (Month) (Day), 2026.}%
+\thanks{This work was partly supported by Innovative Human Resource Development for Local Intellectualization program through the Institute of Information \& Communications Technology Planning \& Evaluation (IITP) grant funded by the Korean government (MSIT) (IITP-2026-RS-2020-II201612, 40\%), by the Priority Research Centers Program through the National Research Foundation of Korea (NRF) funded by the Ministry of Education, Science and Technology (2018R1A6A1A03024003, 30\%), and by the IITP (Institute of Information \& Communications Technology Planning \& Evaluation)-ITRC (Information Technology Research Center) grant funded by the Korea government (Ministry of Science and ICT) (IITP-2025-RS-2024-00438430, 30\%).}
+\thanks{(Corresponding author: Dong-Seong Kim.)}
+\thanks{Love Allen Chijioke Ahakonye is with the ICT Convergence Research Center, Kumoh National Institute of Technology, Gumi 39177, South Korea (e-mail: loveahakonye@kumoh.ac.kr).}
+\thanks{Collins Izuchukwu Okafor is with the Department of IT Convergence Engineering, Kumoh National Institute of Technology, Gumi 39177, South Korea (e-mail: collinsokafor@kumoh.ac.kr).}
+\thanks{Dong-Seong Kim is with the Department of IT Convergence Engineering, and NSLab Co., Ltd., Kumoh National Institute of Technology, Gumi 39177, South Korea (e-mail: dskim@kumoh.ac.kr).}
+
+\markboth{\revised{IEEE Internet of Things Journal},~Vol.~00, No.~00, Month~2026}{L. A. C. Ahakonye \MakeLowercase{\textit{et al.}}: A Dynamic Workload Distribution Algorithm Based on Software-Defined SCADA Systems}
+}
+\maketitle
+
+\begin{abstract}
+\color{blue}Modern Supervisory Control and Data Acquisition (SCADA) infrastructures increasingly span distributed edge, fog, and cloud tiers where static controller bindings and reactive cloud autoscalers struggle to preserve firm and soft real-time timing bounds under bursty operational technology (OT) workloads. Although software-defined SCADA (SD-SCADA) introduces programmable network control over Time-Sensitive Networking (TSN) and Data Distribution Service (DDS) fabrics, dynamic orchestration of heterogeneous compute tasks under SCADA scan-cycle, safety-zone, and criticality constraints remains insufficiently addressed. This paper proposes a Dynamic Workload Distribution Algorithm (DWDA) for SD-SCADA that couples periodic control-plane optimization with line-rate data-plane dispatch through pre-installed OpenFlow/P4 group rules. DWDA coordinates seven stages: (1) Long Short-Term Memory (LSTM) resource forecasting with an exponential moving average latency guard, (2) SCADA scan-coupled multilevel graph partitioning, (3) IEC~62443 safety-zone and Safety Integrity Level (SIL) feasibility filtering, (4) Non-dominated Sorting Genetic Algorithm~II (NSGA-II) multi-objective optimization, (5) knee-point schedule selection, (6) two-level scan-slack-guarded hysteresis migration, and (7) SIL-stratified anti-windup proportional--integral--derivative (PID) runtime regulation. An optional Proximal Policy Optimization (PPO) module (DWDA-RL) adaptively tunes Stage~5 objective weights under shifting load regimes. Across 30 independent microsecond-resolution SimPy discrete-event simulation trials over robotic arm, smart grid, autonomous mobile robot (AMR) fleet, and mixed cyber-physical workloads, deterministic DWDA achieves $302.2 \pm 0.7~\mu$s mean latency, $832.3 \pm 5.5~\mu$s P99 latency, and $0.27\%$ nominal deadline miss ratio ($0.121\%$ for safety-critical SIL~3--4 tasks), reducing mean latency by $30.0\%$--$78.7\%$ and total cluster energy by $9.8\%$--$16.3\%$ ($4.22$~kJ over a $60$~s evaluation window at $70.36$~W) relative to seven baselines. DWDA-RL further lowers P99 latency to $804.1 \pm 4.2~\mu$s and nominal deadline misses to $0.19\%$, while partitioned control-plane execution sustains sub-linear per-node decision scaling ($O(N^{0.85})$, $390.0~\mu$s at $N=500$ compute nodes).
+\end{abstract}
+
+\begin{IEEEkeywords}
+\color{blue}Software-defined SCADA (SD-SCADA), dynamic workload distribution, time-sensitive networking (TSN), data distribution service (DDS), multi-objective scheduling, NSGA-II, closed-loop PID control, reinforcement learning.
+\end{IEEEkeywords}
+
+\section{Introduction}
+\label{int}
+\IEEEPARstart{S}{upervisory} Control and Data Acquisition (SCADA) systems underpin critical infrastructures such as power grids, water treatment facilities, oil and gas pipelines, and automated manufacturing plants~\cite{computers13040097, SCADA}. Conventional SCADA architectures, built around hardware-centric master stations, static programmable logic controller (PLC) and remote terminal unit (RTU) assignments, device-specific configuration, and manual lifecycle management, provide predictability under stationary operating conditions but suffer from limited scalability, inflexible reconfiguration, and vulnerability to localized controller overload~\cite{TII, Ghosh}. These limitations are increasingly exposed by geographically distributed assets, renewable energy integration, edge intelligence, bursty event-driven telemetry, and stringent latency, availability, and cybersecurity requirements~\cite{ali2023security, Agnostic}.
+
+These pressures have accelerated the transition toward software-defined SCADA (SD-SCADA), in which control policies, network orchestration, and compute lifecycle management are abstracted into programmable software planes~\cite{s24010155, Senk}. Enabled by software-defined networking (SDN), IEEE~802.1Qbv time-sensitive networking (TSN)~\cite{ieee8021qbv}, and publish--subscribe real-time middleware such as the Data Distribution Service (DDS)~\cite{DDS, DDSSecurity}, SD-SCADA supports bounded-jitter communication, centralized quality-of-service (QoS) enforcement, and runtime policy adaptation for time-critical industrial flows~\cite{electronics13071246, enemosah2024scada}. However, existing SD-SCADA studies predominantly address network traffic engineering, anomaly detection, or fault recovery, whereas computational task distribution across heterogeneous edge, fog, and cloud compute nodes remains largely static or governed by single-metric heuristics~\cite{s24010155, Kim}.
+
+{\color{blue}Under dynamic industrial operating conditions---such as substation fault cascades, protection-relay bursts, or multi-robot cell coordination---static task-to-controller pinning induces localized queue saturation, elevated tail latency, and firm deadline violations while neighboring edge or fog nodes remain underutilized~\cite{Kim, Zhai}. Conversely, reactive autoscaling mechanisms developed for general cloud microservices (e.g., threshold-triggered horizontal pod scaling) operate on multi-second polling intervals without TSN hop awareness, IEC~62443 safety-zone isolation, or Safety Integrity Level (SIL) differentiation, resulting in delayed adaptation and migration thrashing under sub-millisecond OT control budgets~\cite{zhu2023proactive, electronics14163333}.
+
+To address these domain-specific challenges, this paper proposes a Dynamic Workload Distribution Algorithm (DWDA) tailored to two-timescale SD-SCADA environments. Rather than invoking centralized optimization on the per-packet critical path, DWDA executes a periodic seven-stage control-plane pipeline every $T_s = 0.5$~s to pre-compute and install weighted OpenFlow/P4 group-forwarding rules, enabling arriving field-device tasks to be dispatched at line rate on the data plane while continuously adapting resource assignments to anticipated SCADA scan surges. Both a deterministic baseline configuration (\textbf{DWDA}, using parameter-free knee-point Pareto selection) and an optional reinforcement-learning-augmented configuration (\textbf{DWDA-RL}, using a Proximal Policy Optimization policy to adapt multi-objective selection weights) are formulated and evaluated under identical simulation protocols.}
+
+{\color{blue}The principal contributions of this study are summarized as follows:
+\begin{itemize}
+\item \textbf{SCADA-specific two-timescale seven-stage orchestration architecture:} A unified SD-SCADA workload distribution framework is formulated that decouples periodic control-plane optimization ($T_s = 0.5$~s) from microsecond-scale data-plane forwarding, coordinating (i) sliding-window LSTM load forecasting~\cite{hochreiter1997lstm} with an EMA latency guard, (ii) SCADA scan-loop and safety-zone-coupled multilevel graph partitioning, (iii) IEC~62443 zone and SIL-aware feasibility pruning, (iv) four-objective NSGA-II Pareto optimization~\cite{deb2002fast}, (v) knee-point or PPO-guided schedule selection~\cite{schulman2017ppo}, (vi) reconciled two-level scan-slack-guarded hysteresis migration, and (vii) SIL-stratified anti-windup PID runtime control~\cite{hellerstein2004feedback}.
+\item \textbf{TSN- and DVFS-aware analytical system modeling:} A six-component end-to-end latency model incorporating IEEE~802.1Qbv time-aware shaper (TAS) gate-alignment delay, M/G/1 priority queueing contention, and Dynamic Voltage and Frequency Scaling (DVFS) execution scaling is coupled with an exact time-integrated cluster power model, establishing consistent accounting across instantaneous power, total energy, and amortized per-task energy under firm and soft real-time deadlines.
+\item \textbf{Reconciled two-level migration and SIL-stratified closed-loop control:} A two-level migration rule is derived that unifies per-task hysteresis ($\eta = 15\%$), cooldown enforcement, and PLC scan-slack verification with an aggregate normalized migration-cost budget ($\theta_{\mathrm{mig}}$) and concurrency cap ($M_{\max}$). In Stage~7, anti-windup PID frequency regulation is paired with SIL-stratified admission control that preserves $100\%$ admission for safety-critical SIL~3--4 tasks during transient overloads.
+\item \textbf{Rigorous module-level and multi-scale empirical validation:} Extensive 30-trial SimPy discrete-event evaluations across four cyber-physical scenarios, five explicit topology scales ($N \in \{8, 16, 64, 256, 500\}$ compute nodes, up to $625$ SDN/TSN switches and $15{,}000$ field devices), seven-stage ablations, dedicated NSGA-II Hypervolume/sensitivity benchmarks, and closed-loop PID step-disturbance tests demonstrate $30.0\%$--$78.7\%$ lower mean latency, $9.8\%$--$16.3\%$ lower cluster energy, sub-millisecond nominal P99 latency ($832.3~\mu$s for DWDA and $804.1~\mu$s for DWDA-RL), and architectural alignment with NIST SP~800-82r3~\cite{stouffer2023guide} and IEC~62443-2-1:2024~\cite{iec62443_2_1}.
+\end{itemize}}
+
+\section{Related Work}
+\label{rel}
+{\color{blue}Dynamic workload orchestration for latency-sensitive industrial cyber-physical systems intersects four research threads: software-defined deterministic networking, predictive and multi-objective edge scheduling, real-time CPS control with OT security constraints, and integrated SD-SCADA resource management~\cite{Kouloumpris, electronics11152464, ma2024dynamic}.}
+
+\subsection{\revised{Software-Defined SCADA, Programmable Data Planes, and Deterministic TSN/DDS Transport}}
+Industrial control architectures are progressively transitioning from monolithic master-station polling toward software-defined OT infrastructures capable of multi-site visibility and programmable policy control~\cite{TII, electronics11152464}. At the transport layer, IEEE~802.1Qbv TSN~\cite{ieee8021qbv} provides synchronized time-aware traffic shaping and bounded switch residence delay, whereas SDN supplies logically centralized topology management and flow reconfiguration. Recent SD-TSN prototypes confirm bounded queueing delay, cross-domain clock synchronization, and guard-band compression across converged industrial segments~\cite{electronics13071246, Zunino, Xiaodong, ZHENG2026103697}. {\color{blue}In parallel, programmable data planes controlled via P4Runtime enable vendor-neutral per-flow rule injection, deterministic traffic isolation, and line-rate packet steering~\cite{Zhang, Larsen, Xue}, while DDS middleware exposes deadline, reliability, and transport-priority QoS policies for real-time publish--subscribe control loops~\cite{DDS, DDSSecurity}. Nevertheless, these frameworks regulate packet forwarding along fixed application endpoints and do not dynamically redistribute compute tasks when PLC/edge controllers saturate.}
+
+\subsection{\revised{Predictive Autoscaling, Graph Partitioning, and Multi-Objective Edge Orchestration}}
+{\color{blue}Reactive edge/cloud autoscalers that poll CPU or queue thresholds at coarse intervals suffer from delayed scaling and oscillatory thrashing under bursty IIoT arrivals~\cite{zhu2023proactive, gupta2025}. Proactive workload forecasting using Long Short-Term Memory (LSTM) recurrent networks~\cite{hochreiter1997lstm} and temporal convolutional models has demonstrated marked reductions in offloading delay by anticipating periodic and diurnal demand surges~\cite{electronics14163333, TCN}. To preserve communication locality as cluster size grows, multilevel graph partitioning---pioneered by Karypis and Kumar in METIS~\cite{karypis1998fast} and extended to distributed deep multilevel and dynamic incremental graphs by Sanders and Seemaier~\cite{sanders2023distributed} and Huang and Abadi~\cite{Huang}---minimizes cross-partition edge cuts while maintaining vertex balance. Within partitioned or heterogeneous cloud--edge pools, evolutionary multi-objective optimizers based on Deb \textit{et al.}'s NSGA-II~\cite{deb2002fast} effectively approximate Pareto trade-offs across latency, energy, and resource balance~\cite{Zhai}. Recent studies further hybridize reinforcement learning with NSGA-II to adapt search operators or objective weights in workshop and multi-workflow scheduling~\cite{systems13080659, Wang, jayanetti2024}, yet omit TSN gate-scheduling awareness, IEC~62443 safety-zone boundaries, and bounded migration hysteresis.}
+
+\subsection{\revised{Real-Time CPS Scheduling and OT Security Frameworks}}
+{\color{blue}Dependable industrial scheduling must account for mixed-criticality timing isolation and OT cybersecurity segmentation. NIST SP~800-82r3~\cite{stouffer2023guide} and IEC~62443-2-1:2024~\cite{iec62443_2_1} establish defense-in-depth zone/conduit segmentation, least-privilege communication, and controlled configuration updates across heterogeneous OT assets~\cite{s25030728, Schachinger}. At the task-scheduling level, Meng \textit{et al.}~\cite{Meng} incorporated workflow confidentiality/integrity levels into cloud-industrial particle swarm scheduling, whereas Tuli \textit{et al.}~\cite{Tuli}, Sain \textit{et al.}~\cite{sain2026}, and Karami and Gebremedhin~\cite{karami2026securing} examined AI-augmented workflow management and timing/synchronization attack resilience in real-time CPS. Time-triggered avionics and flight-control studies validate sub-$10~\mu$s jitter under static cyclic schedules~\cite{Kyriakakis, HOTESCU}, while RED~\cite{LiRED}, GNN-based QMIX service orchestration~\cite{GNN}, DDPG offloading~\cite{WANG2026108289}, and energy-aware production planning~\cite{li2026energyaware} advance adaptive execution in localized robotics and IIoT. However, pure DRL schedulers lack explicit hard feasibility pruning and closed-loop utilization damping during out-of-distribution load spikes.}
+
+\begin{table*}[!t]
+\centering
+\color{blue}
+\caption{\color{blue}Qualitative Comparison of DWDA With Representative Industrial, SD-TSN, and Edge-Cloud Scheduling Frameworks.}
+\label{tab:related_comp}
+\scalebox{0.88}{
+\begin{tabular}{lcccccccc}
+\toprule
+\textbf{Framework / Study} & \textbf{Target Domain} & \textbf{SDN/TSN Delay Model} & \textbf{Proactive Forecast} & \textbf{Topology / Zone Part.} & \textbf{Multi-Obj. Pareto} & \textbf{Hysteresis Migration} & \textbf{Closed-Loop PID + DVFS} & \textbf{SIL \& Zone Constraints} \\
+\midrule
+Zunino \textit{et al.}~\cite{Zunino}, Xue \textit{et al.}~\cite{Xue} & SD-TSN Networks & \ding{51} & \ding{55} & \ding{55} & \ding{55} & \ding{55} & \ding{55} & Partial \\
+Meng \textit{et al.}~\cite{Meng} & Cloud-Industrial CPS & \ding{55} & \ding{55} & \ding{55} & \ding{55} (PSO) & \ding{55} & \ding{55} & Security Lvls \\
+Zhai \textit{et al.}~\cite{Zhai} & Cloud--Edge CPU/GPU & \ding{55} & \ding{55} & \ding{55} & \ding{51} & \ding{55} & DVFS Only & \ding{55} \\
+Duc \textit{et al.}~\cite{electronics14163333}, Zhu \textit{et al.}~\cite{zhu2023proactive} & Edge Autoscaling & \ding{55} & \ding{51} (LSTM) & \ding{55} & \ding{55} & Threshold & \ding{55} & \ding{55} \\
+Yang \textit{et al.}~\cite{systems13080659}, Wang \textit{et al.}~\cite{Wang} & Workshop / Workflows & \ding{55} & \ding{55} & \ding{55} & \ding{51} (RL+NSGA-II) & \ding{55} & \ding{55} & \ding{55} \\
+Li \textit{et al.} (RED)~\cite{LiRED}, Huang \& Tian~\cite{GNN} & Robotics / IIoT Chains & \ding{55} & \ding{55} & Graph/GNN & \ding{55} & \ding{55} & \ding{55} & Deadlines \\
+\textbf{DWDA / DWDA-RL (Proposed)} & \textbf{Two-Timescale SD-SCADA} & \ding{51} & \ding{51} (\textbf{LSTM+EMA}) & \ding{51} (\textbf{METIS}) & \ding{51} (\textbf{NSGA-II}) & \ding{51} (\textbf{2-Level}) & \ding{51} (\textbf{AW-PID}) & \ding{51} (\textbf{SIL 1--4}) \\
+\bottomrule
+\end{tabular}}
+\end{table*}
+
+\subsection{\revised{Comparative Synthesis and Positioning of DWDA}}
+{\color{blue}Table~\ref{tab:related_comp} contrasts DWDA with representative SD-TSN, cloud--edge, and industrial scheduling frameworks. Existing SD-TSN controllers enforce deterministic link transmission without dynamic compute placement, whereas predictive autoscalers, RL-assisted NSGA-II workflow schedulers, and GNN/DRL IIoT offloaders lack TSN gate-aware latency estimation, IEC~62443 safety-zone confinement, scan-slack-guarded state migration, and closed-loop anti-windup PID runtime regulation. DWDA bridges this gap through a two-timescale SD-SCADA architecture that coordinates proactive forecasting, locality-preserving graph partitioning, Pareto scheduling, bounded migration hysteresis, and SIL-stratified feedback control.}
+
+\section{SD-SCADA System Model and Dynamic Workload Distribution Algorithm}
+\label{sec:algorithm}
+{\color{blue}This section formalizes the two-timescale SD-SCADA system model, entity terminology, TSN/DVFS analytical models, and the seven-stage DWDA pipeline (together with the optional DWDA-RL weight-adaptation module) for firm and soft real-time industrial workloads, as illustrated in Fig.~\ref{sys}.}
+
+\begin{figure*}[!t]
+    \centering
+    \includegraphics[width=.86\textwidth]{Images/SD-SCADA.png}
+    \caption{Four-layer Software-Defined SCADA (SD-SCADA) architecture decoupling periodic control-plane workload optimization from deterministic SDN/TSN data-plane forwarding.}
+    \label{sys}
+\end{figure*}
+
+\subsection{\revised{Two-Timescale SD-SCADA Architecture and Entity Terminology}}
+\label{subsec:architecture}
+{\color{blue}To eliminate ambiguity across network and compute scales, three physical entity sets are distinguished throughout this paper:
+\begin{enumerate}
+\item \textbf{Compute Nodes} $\mathcal{R} = \{r_1, \ldots, r_N\}$ ($|\mathcal{R}| = N$): Heterogeneous industrial execution hosts partitioned across an \emph{edge tier} (DIN-rail IPCs co-located with substations/cells), a \emph{fog tier} (GPU-equipped micro-data-center servers), and a \emph{cloud tier} (central supervisory server). Each compute node $r_j \in \mathcal{R}$ is characterized by core count $c_j$, base clock $f_j^{\mathrm{base}}$, memory $M_j$, GPU indicator $g_j \in \{0,1\}$, IEC~62443 safety zone $z(r_j) \in \{1,\ldots,Z\}$, idle/peak power $(P_j^{\mathrm{idle}}, P_j^{\mathrm{peak}})$, and discrete DVFS state $\ell_j \in \{0,1,2,3,4\}$.
+\item \textbf{SDN/TSN Switches} $\mathcal{W} = \{w_1, \ldots, w_{N_{\mathrm{sw}}}\}$ ($|\mathcal{W}| = N_{\mathrm{sw}}$): OpenFlow~1.5 / P4Runtime-programmable Ethernet switches arranged in a hierarchical fat-tree fabric with IEEE~802.1Qbv time-aware shapers~\cite{ieee8021qbv}. Switches forward traffic and do \emph{not} execute SCADA compute tasks.
+\item \textbf{Field Devices} $\mathcal{D} = \{d_1, \ldots, d_{N_{\mathrm{dev}}}\}$ ($|\mathcal{D}| = N_{\mathrm{dev}}$): Physical PLCs, RTUs, smart sensors, and actuators generating periodic scan telemetry and event-driven tasks via Modbus~TCP, DNP3, or DDS topics over mTLS-authenticated control channels.
+\end{enumerate}
+
+The architecture operates across four planes (Application, Control, Data/Compute, and Programmable Network, Fig.~\ref{sys}) on \textbf{two distinct timescales}:
+\begin{itemize}
+\item \textbf{Fast Data-Plane Timescale ($\mu$s-scale per task):} Each arriving task instance $t_i \in \mathcal{T}$ of class $\kappa(t_i) \in \{\text{Sense}, \text{Process}, \text{Actuate}, \text{Monitor}, \text{Control}\}$, safety zone $z(t_i)$, firm deadline $d_i$, and criticality $\mathrm{SIL}(t_i) \in \{1,2,3,4\}$ is forwarded immediately at line rate by ingress SDN switches using pre-installed OpenFlow \texttt{SELECT} weighted group entries (primary compute node $r_{\mathrm{pri}}$ and hot-standby peer $r_{\mathrm{sec}}$), incurring zero controller packet-in round-trip latency.
+\item \textbf{Periodic Control-Plane Timescale ($T_s = 0.5$~s per epoch):} Every $T_s = 0.5$~s, the logically centralized SD-SCADA controller aggregates compact node telemetry vectors, executes Stages~1--7 of DWDA (Algorithm~\ref{alg:dwda}) in $< 0.4$~ms, and atomically updates OpenFlow/P4 group weights and per-node DVFS setpoints.
+\end{itemize}}
+
+\subsection{\revised{SCADA-Specific End-to-End Latency and DVFS Energy Models}}
+\label{subsec:latency_model}
+{\color{blue}For a task $t_i$ originating in zone $z(t_i)$ and assigned to compute node $r_j$, end-to-end response latency comprises six additive components:}
+\begin{equation}
+L_{\mathrm{e2e}}(t_i, r_j) = L_{\mathrm{sense}} + L_{\mathrm{net}}^{\uparrow}(t_i, r_j) + L_{\mathrm{queue}}(t_i, r_j) + L_{\mathrm{exec}}(t_i, r_j) + L_{\mathrm{net}}^{\downarrow}(t_i, r_j) + L_{\mathrm{actuate}},
+\label{eq:latency_model}
+\end{equation}
+{\color{blue}where $L_{\mathrm{sense}}$ and $L_{\mathrm{actuate}}$ denote field I/O transduction latencies, and the uplink transport delay $L_{\mathrm{net}}^{\uparrow}(t_i, r_j)$ explicitly accounts for fiber propagation $L_{\mathrm{prop}}$, serialization $|D_i|/B_{i,j}$, and IEEE~802.1Qbv TAS gate-alignment delay across $h_{i,j}$ switch hops:
+\begin{equation}
+L_{\mathrm{net}}^{\uparrow}(t_i, r_j) = L_{\mathrm{prop}}(i,j) + \frac{|D_i|}{B_{i,j}} + h_{i,j}\,\bar{\delta}_{\mathrm{tas}}\!\big(\mathrm{SIL}(t_i)\big) + L_{\mathrm{ctrl}},
+\label{eq:tsn_net}
+\end{equation}
+where safety-critical flows ($\mathrm{SIL} \ge 3$) map to dedicated scheduled TSN traffic classes with tight gate-wait $\bar{\delta}_{\mathrm{tas}} \in [1.5, 5.0]~\mu$s/hop, lower-priority flows ($\mathrm{SIL} \le 2$) share best-effort/reserved windows, and $L_{\mathrm{ctrl}} = 0$ under DWDA's proactive flow pre-installation (whereas centralized reactive schedulers incur $L_{\mathrm{ctrl}} > 0$ on cross-switch flow misses). Queueing contention at node $r_j$ under priority-weighted M/G/1 service is modeled as:}
+\begin{equation}
+L_{\mathrm{queue}}(t_i, r_j) = \psi\!\big(\mathrm{SIL}(t_i)\big)\,\frac{\rho_j \cdot \bar{s}_{i,j} \cdot (1 + C_s^2)}{2(1 - \rho_j)},
+\label{eq:mg1}
+\end{equation}
+{\color{blue}where $\rho_j \in [0, 1)$ is node utilization, $\bar{s}_{i,j} = \mu_{\mathrm{exec}}(t_i) / (\phi(\ell_j)\,\gamma_{\mathrm{gpu}}(t_i, r_j))$ is the DVFS- and accelerator-scaled service time with frequency multiplier $\phi(\ell_j) \in \{0.78, 0.86, 0.94, 1.00, 1.12\}$, $C_s$ is the execution-time coefficient of variation, and $\psi(\mathrm{SIL})$ captures non-preemptive priority head-of-line protection for SIL~3--4 tasks.
+
+Instantaneous compute-node power draw follows a DVFS-scaled affine utilization model, and total cluster energy over the post-warmup evaluation interval $[T_{\mathrm{warm}}, T_{\mathrm{sim}}]$ of duration $T_{\mathrm{eval}} = T_{\mathrm{sim}} - T_{\mathrm{warm}}$ is obtained by exact time integration:
+\begin{equation}
+\begin{aligned}
+P_j(\rho_j, \ell_j) &= P_j^{\mathrm{idle}} + \big(P_j^{\mathrm{peak}} - P_j^{\mathrm{idle}}\big)\,\rho_j\,\alpha_{\mathrm{dvfs}}(\ell_j), \\
+E_{\mathrm{total}} &= \int_{T_{\mathrm{warm}}}^{T_{\mathrm{sim}}} \sum_{j=1}^{N} P_j\!\big(\rho_j(t), \ell_j(t)\big)\,dt = \bar{P}_{\mathrm{sys}} \cdot T_{\mathrm{eval}},
+\end{aligned}
+\label{eq:power}
+\end{equation}
+where $\alpha_{\mathrm{dvfs}}(\ell_j) \in \{0.42, 0.56, 0.70, 0.85, 1.00\}$ denotes the CMOS voltage--frequency dynamic power factor, $\bar{P}_{\mathrm{sys}}$ is mean cluster power, and $e_{\mathrm{sys}} = E_{\mathrm{total}} / N_{\mathrm{comp}}$ is the amortized system energy per completed task.}
+
+\subsection{\revised{Stages 1--3: Predictive Forecasting, SCADA-Coupled Partitioning, and Safety-Zone Pruning}}
+\label{subsec:stages1to3}
+{\color{blue}\textbf{Stage~1 (LSTM Resource Forecasting with Latency Guard):} To anticipate periodic PLC scan surges and rotating cell hotspots before queues build up, Stage~1 maintains a per-node sliding window $\mathbf{X}_j \in \mathbb{R}^{H \times d}$ ($H = 16$ epochs, $d = 4$ normalized telemetry channels: CPU utilization, memory occupancy, network I/O, and hardware queue depth) processed by a two-layer LSTM network~\cite{hochreiter1997lstm} ($h = 32$ hidden units per layer):}
+\begin{equation}
+\begin{aligned}
+\mathbf{f}_\tau &= \sigma(\mathbf{W}_f [\mathbf{h}_{\tau-1}, \mathbf{x}_\tau] + \mathbf{b}_f), \quad
+\mathbf{i}_\tau = \sigma(\mathbf{W}_i [\mathbf{h}_{\tau-1}, \mathbf{x}_\tau] + \mathbf{b}_i), \\
+\tilde{\mathbf{c}}_\tau &= \tanh(\mathbf{W}_c [\mathbf{h}_{\tau-1}, \mathbf{x}_\tau] + \mathbf{b}_c), \quad
+\mathbf{c}_\tau = \mathbf{f}_\tau \odot \mathbf{c}_{\tau-1} + \mathbf{i}_\tau \odot \tilde{\mathbf{c}}_\tau, \\
+\mathbf{o}_\tau &= \sigma(\mathbf{W}_o [\mathbf{h}_{\tau-1}, \mathbf{x}_\tau] + \mathbf{b}_o), \quad
+\mathbf{h}_\tau = \mathbf{o}_\tau \odot \tanh(\mathbf{c}_\tau),
+\end{aligned}
+\label{eq:lstm}
+\end{equation}
+{\color{blue}followed by a bounded sigmoid projection $\hat{\mathbf{y}}_j = \sigma(\mathbf{W}_{\mathrm{dec}}\mathbf{h}_H + \mathbf{b}_{\mathrm{dec}}) \in [0,1]^F$ over horizon $F = 4$ steps, trained incrementally via Adam ($\mathrm{lr} = 2\times 10^{-3}$, MSE loss, gradient-norm clip $1.0$). If batched inference exceeds $\tau_{\mathrm{pred}} = 500~\mu$s, Stage~1 transparently falls back to kinematic exponential moving average extrapolation $\hat{\rho}_j = \mathrm{clip}(\alpha_{\mathrm{ema}}\rho_j + (1-\alpha_{\mathrm{ema}})\bar{\rho}_j + \Delta\rho_j,\, 0.05, 0.96)$ with $\alpha_{\mathrm{ema}} = 0.40$.
+
+\textbf{Stage~2 (SCADA-Coupled Multilevel Graph Partitioning):} Rather than solving global placement across all $N$ compute nodes simultaneously, Stage~2 partitions the compute-coupling graph $G = (\mathcal{R}, E)$ into $k = \lceil N / N_{\mathrm{part}} \rceil$ balanced subgraphs ($N_{\mathrm{part}} = 4$) using a three-phase multilevel coarsen--bisect--refine procedure inspired by METIS~\cite{karypis1998fast}. Crucially, edge weights $w(r_u, r_v)$ encode SCADA safety-zone affinity and load complementarity:}
+\begin{equation}
+w(r_u, r_v) = \frac{\zeta_{\mathrm{zone}}(r_u, r_v)}{L_{\mathrm{prop}}(u, v)} \cdot \Big(1 + \beta_c\,\big|\hat{\rho}_u - \hat{\rho}_v\big|\Big),
+\label{eq:scada_edge}
+\end{equation}
+{\color{blue}where $\zeta_{\mathrm{zone}}(r_u, r_v) = 2.8$ when $z(r_u) = z(r_v)$ ($0.35$ across zones) keeps intra-zone PLC scan chains Sense$\rightarrow$Process$\rightarrow$Control$\rightarrow$Actuate localized, while $\beta_c = 0.85$ pairs overloaded hotspot nodes with lightly loaded intra-zone peers during heavy-edge coarsening $G^{(\ell+1)} = \textsc{Contract}(G^{(\ell)}, \textsc{HeavyEdgeMatch}(G^{(\ell)}))$, balanced initial bisection ($\max_p |V_p| / \lceil N/k \rceil \le 1 + \epsilon_{\mathrm{bal}}$), and Kernighan--Lin (KL) boundary refinement:}
+\begin{equation}
+\textsc{Gain}(v, p_{\mathrm{from}}, p_{\mathrm{to}}) = \sum_{u \in \mathcal{N}(v) \cap V_{p_{\mathrm{to}}}} w(v,u) - \sum_{u \in \mathcal{N}(v) \cap V_{p_{\mathrm{from}}}} w(v,u).
+\label{eq:kl_gain}
+\end{equation}
+
+{\color{blue}\textbf{Stage~3 (IEC~62443 Safety-Zone and SIL Candidate Filtering):} Before evolutionary search, Stage~3 prunes infeasible task--node pairs $(t_i, r_j)$ violating resource capacity, firm deadline margin, or IEC~62443 safety-zone residency:}
+\begin{equation}
+\Omega_i = \Big\{ r_j \in \mathcal{R}_{p(t_i)} \;\Big|\;
+r_{j,\mathrm{cpu}}^{\mathrm{avail}} \ge t_{i,\mathrm{cpu}},\;
+r_{j,\mathrm{mem}}^{\mathrm{avail}} \ge t_{i,\mathrm{mem}},\;
+\hat{L}_{\mathrm{e2e}}(t_i, r_j) \le 0.96\,d_i,\;
+\mathcal{Z}_{\mathrm{ok}}(t_i, r_j) = 1 \Big\},
+\label{eq:constraints}
+\end{equation}
+{\color{blue}where $\mathcal{Z}_{\mathrm{ok}}(t_i, r_j) = \mathbb{I}[z(r_j) = z(t_i) \land \mathrm{tier}(r_j) \neq \mathrm{cloud}]$ strictly confines safety-critical SIL~3--4 tasks to their local substation/cell zone and prohibits WAN cloud offloading for $\mathrm{SIL} \ge 2$ control loops, shrinking the search space by $65\%$--$80\%$.}
+
+\begin{algorithm}[!t]
+\footnotesize
+\color{blue}
+\caption{\color{blue}Two-Timescale DWDA / DWDA-RL Control-Plane Pipeline}
+\label{alg:dwda}
+\SetKwInOut{Input}{Input}
+\SetKwInOut{Output}{Output}
+
+\Input{Compute graph $G=(\mathcal{R},E)$, task classes $\mathcal{T}$, constraints $\mathcal{C}$, telemetry buffer $\mathcal{H}$, prior schedule $S_{\mathrm{prev}}$, cooldown state $\boldsymbol{\tau}_{\mathrm{mig}}$, optional PPO policy $\pi_\theta$}
+\Output{Updated OpenFlow/P4 schedule $S^{*}$ and DVFS/admission setpoints $(\boldsymbol{\ell}^{*}, \boldsymbol{\alpha}_{\mathrm{adm}}^{*})$}
+
+\BlankLine
+\tcc{Stage 1: LSTM multi-step resource forecast with 500~$\mu$s EMA guard}
+$\hat{\boldsymbol{\rho}} \gets \textsc{LSTM-Forecast-Or-EMA}(\mathcal{H}, \tau_{\mathrm{pred}})$\;
+
+\tcc{Stage 2: SCADA zone- and load-coupled multilevel partitioning}
+$\Pi = \{V_1,\ldots,V_k\} \gets \textsc{SCADA-METIS-Partition}(G, \hat{\boldsymbol{\rho}})$\;
+
+\tcc{Stage 3: IEC 62443 zone, SIL, capacity, and deadline pruning}
+\ForEach{$t_i \in \mathcal{T}$}{
+    $\Omega_i \gets \{r_j \in V_{p(t_i)} \mid \textsc{Feasible}(t_i, r_j, \hat{\boldsymbol{\rho}}, \mathcal{C})\}$\;
+}
+
+\tcc{Stage 4: Partition-parallel NSGA-II 4-objective Pareto search}
+$\mathcal{P}_{\mathrm{front}} \gets \textsc{NSGA-II}(\{\Omega_i\}, \hat{\boldsymbol{\rho}}, S_{\mathrm{prev}}, P, G_{\max})$\;
+
+\tcc{Stage 5: Knee-point (DWDA) or PPO-weighted (DWDA-RL) selection}
+\eIf{$\pi_\theta \neq \textsc{Null}$}{
+    $\mathbf{w} \gets \mathrm{Softmax}(\pi_\theta(\mathbf{s}_t))$\;
+    $S_{\mathrm{cand}} \gets \arg\min_{S \in \mathcal{P}_{\mathrm{front}}} \sum_{q=1}^{4} w_q \hat{f}_q(S)$\;
+}{
+    $S_{\mathrm{cand}} \gets \textsc{Select-Knee-Point}(\mathcal{P}_{\mathrm{front}})$\;
+}
+
+\tcc{Stage 6: Reconciled two-level hysteresis and scan-slack migration}
+$\Delta S_{\mathrm{cand}} \gets \emptyset$\;
+\ForEach{$t_i \in \mathcal{T}$ \textbf{with} $S_{\mathrm{cand}}(t_i) \neq S_{\mathrm{prev}}(t_i)$}{
+    $g_i \gets (C_{\mathrm{old}}(t_i) - C_{\mathrm{new}}(t_i)) / C_{\mathrm{old}}(t_i)$\;
+    \If{$g_i > \eta$ \textbf{and} $\textsc{CooldownOK}(t_i, \boldsymbol{\tau}_{\mathrm{mig}})$ \textbf{and} $T_{\mathrm{xfer}}(t_i) \le d_i - \hat{L}_{\mathrm{new}}(t_i)$}{
+        $\Delta B_i \gets g_i - C_{\mathrm{mig}}(t_i)$\;
+        \lIf{$\Delta B_i > 0$}{$\Delta S_{\mathrm{cand}} \gets \Delta S_{\mathrm{cand}} \cup \{(t_i, \Delta B_i, C_{\mathrm{mig}}(t_i))\}$}
+    }
+}
+Sort $\Delta S_{\mathrm{cand}}$ in descending order of net benefit $\Delta B_i$\;
+$S^{*} \gets S_{\mathrm{prev}};\quad C_{\mathrm{agg}} \gets 0;\quad m_{\mathrm{cnt}} \gets 0$\;
+\ForEach{$(t_i, \Delta B_i, C_{\mathrm{mig}}(t_i)) \in \Delta S_{\mathrm{cand}}$}{
+    \lIf{$m_{\mathrm{cnt}} \ge M_{\max}$}{\textbf{break}}
+    \If{$C_{\mathrm{agg}} + C_{\mathrm{mig}}(t_i) \le \theta_{\mathrm{mig}}$}{
+        $S^{*}(t_i) \gets S_{\mathrm{cand}}(t_i);\quad C_{\mathrm{agg}} \gets C_{\mathrm{agg}} + C_{\mathrm{mig}}(t_i);\quad m_{\mathrm{cnt}} \gets m_{\mathrm{cnt}} + 1$\;
+        Update $\boldsymbol{\tau}_{\mathrm{mig}}(t_i)$\;
+    }
+}
+
+\tcc{Stage 7: SIL-stratified anti-windup PID DVFS and admission update}
+$(\boldsymbol{\ell}^{*}, \boldsymbol{\alpha}_{\mathrm{adm}}^{*}) \gets \textsc{AntiWindup-PID}(\Pi, \hat{\boldsymbol{\rho}}, \rho_{\mathrm{target}}, I_{\max})$\;
+Install OpenFlow/P4 \texttt{SELECT} groups for $S^{*}$ and apply $(\boldsymbol{\ell}^{*}, \boldsymbol{\alpha}_{\mathrm{adm}}^{*})$\;
+\Return{$S^{*}, (\boldsymbol{\ell}^{*}, \boldsymbol{\alpha}_{\mathrm{adm}}^{*})$}\;
+\end{algorithm}
+
+\subsection{\revised{Stages 4--5: NSGA-II Multi-Objective Optimization and Knee-Point / PPO Weight Selection}}
+\label{subsec:nsga}
+{\color{blue}\textbf{Stage~4 (NSGA-II Optimization):} Within each partition, NSGA-II~\cite{deb2002fast} evolves integer placement chromosomes $\mathbf{S}$ over feasible sets $\{\Omega_i\}$ using binary tournament selection, uniform crossover ($p_c = 0.90$), feasibility-preserving mutation ($p_m = \max(0.10, 1/|\mathcal{T}_p|)$), fast non-dominated sorting, and crowding-distance elitism to simultaneously minimize four competing objectives:}
+\begin{equation}
+\begin{aligned}
+f_1(\mathbf{S}) &= 0.65 \max_{t_i \in \mathcal{T}_p} \frac{\hat{L}_{\mathrm{e2e}}(t_i, S(t_i))}{d_i} + 0.35 \frac{1}{|\mathcal{T}_p|}\sum_{t_i \in \mathcal{T}_p} \frac{\hat{L}_{\mathrm{e2e}}(t_i, S(t_i))}{d_i}, \\
+f_2(\mathbf{S}) &= \frac{1}{|\mathcal{T}_p|}\sum_{t_i \in \mathcal{T}_p} E_{\mathrm{dyn}}(t_i, S(t_i)), \\
+f_3(\mathbf{S}) &= \frac{\sigma\!\big(\{\hat{\rho}_r(\mathbf{S})\}_{r \in V_p}\big)}{\bar{\rho}(\mathbf{S})}, \qquad
+f_4(\mathbf{S}) = \frac{1}{|\mathcal{T}_p|}\sum_{t_i \in \mathcal{T}_p} \mathbb{I}[S(t_i) \neq S_{\mathrm{prev}}(t_i)],
+\end{aligned}
+\label{eq:objectives}
+\end{equation}
+{\color{blue}where $\hat{\rho}_r(\mathbf{S})$ explicitly accounts for co-placement utilization increments when multiple task classes map to the same compute node.
+
+\textbf{Stage~5 (Deterministic Knee-Point vs. Optional PPO Weight Adaptation):} Let $\mathcal{P}_{\mathrm{front}}$ denote the final Pareto front with min--max normalized objectives $\hat{\mathbf{f}}(S) \in [0,1]^4$. Two explicit operational configurations are supported:
+\begin{itemize}
+\item \textbf{DWDA (Default Deterministic Configuration, No RL):} Selects the Pareto knee point maximizing perpendicular distance to the extreme-point chord with latency/balance tie-breaking, requiring zero neural policy inference or training:
+\begin{equation}
+S_{\mathrm{cand}} = \arg\max_{S \in \mathcal{P}_{\mathrm{front}}} \Big( \big\| \mathrm{proj}_{\mathbf{u}}\hat{\mathbf{f}}(S) - \hat{\mathbf{f}}(S) \big\|_2 - 0.35\hat{f}_1(S) - 0.25\hat{f}_3(S) \Big),
+\label{eq:knee}
+\end{equation}
+where $\mathbf{u} = \frac{1}{2}[1,1,1,1]^\top$.
+\item \textbf{DWDA-RL (Optional PPO-Augmented Configuration):} Uses a lightweight Actor--Critic MLP ($16 \rightarrow 64 \rightarrow 64 \rightarrow 4$ with ReLU activations) trained offline via clipped Proximal Policy Optimization~\cite{schulman2017ppo} ($\epsilon_{\mathrm{clip}} = 0.20$, $\gamma = 0.99$, $\lambda_{\mathrm{GAE}} = 0.95$, Adam $\mathrm{lr} = 3\times 10^{-4}$) over a 16-dimensional state vector $\mathbf{s}_t$ (tier utilization means/dispersions, queue occupancy, offered-load ratio, and task-mix shares) to output continuous simplex weights $\mathbf{w}_t = \mathrm{Softmax}(\boldsymbol{\mu}_\theta(\mathbf{s}_t)) \in \Delta^3$ for scalarized selection:
+\begin{equation}
+S_{\mathrm{cand}} = \arg\min_{S \in \mathcal{P}_{\mathrm{front}}} \sum_{q=1}^{4} w_{t,q}\,\hat{f}_q(S), \qquad
+r_t = -\alpha_L \frac{L_{\mathrm{P99}}(t)}{d_{\mathrm{ref}}} - \alpha_E \hat{E}(t) + \beta_{\mathrm{ok}}\mathbb{I}[\mathrm{DMR}(t) < \delta_{\mathrm{slo}}] - \beta_{\mathrm{miss}}\mathrm{DMR}(t).
+\label{eq:ppo_sel}
+\end{equation}
+\end{itemize}}
+
+\subsection{\revised{Stages 6--7: Reconciled Two-Level Hysteresis Migration, SIL-Stratified Anti-Windup PID, and Complexity}}
+\label{subsec:migration_pid}
+{\color{blue}\textbf{Stage~6 (Reconciled Two-Level Hysteresis Migration):} Uncontrolled task reallocation induces state-transfer congestion and routing oscillations. Stage~6 reconciles per-task hysteresis with system-wide migration budgeting through a two-level admission rule (lines~15--28 of Algorithm~\ref{alg:dwda}). At \textbf{Level~1 (Per-Task Eligibility)}, a task reassignment $S_{\mathrm{cand}}(t_i) \neq S_{\mathrm{prev}}(t_i)$ enters candidate set $\Delta S_{\mathrm{cand}}$ if and only if its relative composite cost reduction exceeds hysteresis threshold $\eta = 0.15$, its cooldown timer $t_{\mathrm{cool}}$ has expired, and its checkpoint transfer time $T_{\mathrm{xfer}}(t_i) = T_{\mathrm{freeze}} + |s_{t_i}| / B(S_{\mathrm{prev}}(t_i), S_{\mathrm{cand}}(t_i))$ fits within the post-placement PLC scan slack:}
+\begin{equation}
+\frac{C_{\mathrm{old}}(t_i) - C_{\mathrm{new}}(t_i)}{C_{\mathrm{old}}(t_i)} > \eta, \qquad
+t - \tau_{\mathrm{mig}}(t_i) \ge t_{\mathrm{cool}}, \qquad
+T_{\mathrm{xfer}}(t_i) \le d_i - \hat{L}_{\mathrm{new}}(t_i),
+\label{eq:hysteresis}
+\end{equation}
+{\color{blue}with normalized individual task migration cost $C_{\mathrm{mig}}(t_i) = T_{\mathrm{xfer}}(t_i) / d_i$ and net benefit $\Delta B_i = \frac{C_{\mathrm{old}}(t_i) - C_{\mathrm{new}}(t_i)}{C_{\mathrm{old}}(t_i)} - C_{\mathrm{mig}}(t_i) > 0$. At \textbf{Level~2 (Aggregate Budget and Concurrency Admission)}, eligible candidates in $\Delta S_{\mathrm{cand}}$ are sorted in descending order of $\Delta B_i$ and greedily admitted into the approved migration subset $\Delta S^{*} \subseteq \Delta S_{\mathrm{cand}}$ subject to concurrency cap $|\Delta S^{*}| \le M_{\max} = 6$ and aggregate normalized migration cost:}
+\begin{equation}
+\textsc{MigrationCost}(\Delta S^{*}) = \sum_{t_i \in \Delta S^{*}} C_{\mathrm{mig}}(t_i) = \sum_{t_i \in \Delta S^{*}} \frac{T_{\mathrm{xfer}}(t_i)}{d_i} \le \theta_{\mathrm{mig}} = 0.75.
+\label{eq:mig_agg}
+\end{equation}
+{\color{blue}Thus, rather than discarding an entire schedule when total migration cost exceeds $\theta_{\mathrm{mig}}$, Stage~6 executes the highest-benefit subset of migrations within budget while retaining $S_{\mathrm{prev}}(t_i)$ for remaining tasks.
+
+\textbf{Stage~7 (SIL-Stratified Anti-Windup PID Runtime Control):} Between structural migrations, a discrete-time PID controller per partition $V_p$ regulates observed utilization $\bar{\rho}_p(k)$ around target $\rho_{\mathrm{target}} = 0.70$~\cite{hellerstein2004feedback} with integral anti-windup clamping $[-I_{\max}, I_{\max}]$:}
+\begin{equation}
+\begin{aligned}
+e_p(k) &= \rho_{\mathrm{target}} - \bar{\rho}_p(k), \qquad
+I_p(k) = \mathrm{clamp}\!\Big(I_p(k-1) + e_p(k)\,T_s,\; -I_{\max},\; I_{\max}\Big), \\
+u_p(k) &= K_p\,e_p(k) + K_i\,I_p(k) + K_d\,\frac{e_p(k) - e_p(k-1)}{T_s}.
+\end{aligned}
+\label{eq:pid}
+\end{equation}
+{\color{blue}Control signal $u_p(k)$ actuates two SCADA-aware mechanisms: (i) active target nodes with $\hat{\rho}_j > 0.36$ are boosted to turbo DVFS state $\ell_j = 4$ ($\phi = 1.12\times$) while idle non-target nodes are power-gated toward $\ell_j = 0$ ($\alpha_{\mathrm{dvfs}} = 0.42$), and (ii) under severe overload ($u_p(k) < 0$), SIL-stratified admission control preserves $\alpha_{\mathrm{adm}}(t_i) \equiv 1.0$ ($100\%$ admission) for safety-critical SIL~3--4 tasks (\emph{Sense}, \emph{Actuate}, \emph{Control}) while gracefully throttling non-critical SIL~1--2 background telemetry ($\alpha_{\mathrm{adm}} = \mathrm{clamp}(1 + 0.90 u_p(k), 0.35, 1.0)$) to prevent queue collapse.
+
+\textbf{Complexity Analysis:} Table~\ref{tab:stage_complexity} summarizes the per-stage computational complexity for $M = |\mathcal{T}|$ task classes across $N$ compute nodes partitioned into $k = \lceil N / N_{\mathrm{part}} \rceil$ constant-size subgraphs ($N_{\mathrm{part}} = 4$). Because NSGA-II operates independently on bounded intra-partition candidate sets of size $O(N_{\mathrm{part}})$ rather than the global $N$-node pool, Stage~4 scales linearly in partition count $O(k \cdot G_{\max} P^2 q) = O(N)$, yielding near-linear end-to-end control-plane scalability.}
+
+\begin{table}[!t]
+\centering
+\caption{Per-Stage Computational Complexity of the Partitioned DWDA Control-Plane Pipeline ($k = \lceil N / N_{\mathrm{part}} \rceil$).}
+\label{tab:stage_complexity}
+\scalebox{0.90}{
+\begin{tabular}{clcc}
+\toprule
+\textbf{Stage} & \textbf{Module} & \textbf{Global Form} & \textbf{\revised{Partitioned Scaling}} \\
+\midrule
+1 & LSTM / EMA Forecast & $O(N \cdot H \cdot h^2)$ & \revised{$O(N)$} \\
+2 & SCADA-METIS Partitioning & $O(|E|\log|E| + |V_b|^2 k)$ & \revised{$O(N \log N)$} \\
+3 & Zone \& SIL Filtering & $O(M \cdot N_{\mathrm{part}})$ & \revised{$O(M)$} \\
+4 & Partitioned NSGA-II & $O(k \cdot G_{\max} P^2 q)$ & \revised{$O(N)$} \\
+5 & Knee-Point / PPO Select & $O(k \cdot |\mathcal{P}_{\mathrm{front}}| q)$ & \revised{$O(N)$} \\
+6 & 2-Level Hysteresis Mig. & $O(M \log M)$ & \revised{$O(M \log M)$} \\
+7 & Anti-Windup PID + DVFS & $O(N)$ & \revised{$O(N)$} \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\section{Performance Evaluation}
+\label{sec:evaluation}
+{\color{blue}This section evaluates DWDA and DWDA-RL against seven baseline schedulers using a unified, reproducible SimPy discrete-event simulation suite. Five core questions are investigated: (1)~end-to-end latency, deadline compliance, throughput, and energy accounting consistency under nominal and $2\times$ overload conditions; (2)~multi-scale scalability across $N \in \{8, 16, 64, 256, 500\}$ compute nodes; (3)~individual contributions of all seven stages alongside dedicated module-level validations of NSGA-II and closed-loop PID control; (4)~PPO convergence and the exact empirical relationship between DWDA and DWDA-RL; and (5)~cross-scenario generalization and statistical significance.}
+
+\subsection{\revised{Experimental Setup, Workload Characterization, and Reproducibility Parameters}}
+\label{subsec:setup}
+{\color{blue}All experiments execute in a microsecond-resolution SimPy~4 discrete-event simulator with PyTorch~2 neural modules. Each main benchmark run simulates $T_{\mathrm{sim}} = 70.0$~s of continuous operation with the initial $T_{\mathrm{warm}} = 10.0$~s excluded as warmup, yielding an exact $T_{\mathrm{eval}} = 60.0$~s measurement window (120 control-plane epochs at $T_s = 0.50$~s, $\approx 10{,}050$ post-warmup tasks per trial at nominal $1.0\times$ load). Every configuration is evaluated across $n = 30$ independent trials with paired random seeds ($1000$--$1029$), reporting sample means and $95\%$ Student-$t$ confidence intervals. Table~\ref{tab:hyperparams} documents all simulation, topology, LSTM, METIS, NSGA-II, hysteresis, PID, and PPO parameters required for exact reproducibility.}
+
+\begin{table}[!t]
+\centering
+\color{blue}
+\caption{\color{blue}Summary of Simulation, Topology, and Algorithmic Hyperparameters.}
+\label{tab:hyperparams}
+\resizebox{\columnwidth}{!}{
+\begin{tabular}{llp{4.1cm}}
+\toprule
+\textbf{Module} & \textbf{Parameter} & \textbf{Value / Specification} \\
+\midrule
+Simulation & Horizon / Warmup / Eval & $T_{\mathrm{sim}}=70$~s, $T_{\mathrm{warm}}=10$~s, $T_{\mathrm{eval}}=60$~s \\
+ & Control period / Trials & $T_s = 0.50$~s, $n = 30$ seeds ($1000$--$1029$) \\
+Nominal & Compute nodes ($N=16$) & 12 Edge (2c, 2.0~GHz, $1.6$--$5.6$~W), 3 Fog (4c+GPU, 3.0~GHz, $5$--$19$~W), 1 Cloud (8c+GPU, 3.5~GHz, $12$--$38$~W) \\
+Topology & SDN/TSN switches ($N_{\mathrm{sw}}$) & $28$ switches ($1$--$10$~Gbps, IEEE~802.1Qbv) \\
+ & Field devices ($N_{\mathrm{dev}}$) & $500$ PLCs/RTUs/sensors across $Z=4$ zones \\
+Stage 1 & Architecture & 2-layer LSTM, input $d=4$, hidden $h=32$ \\
+(LSTM) & Window / Horizon & $H = 16$ epochs, $F = 4$ steps \\
+ & Optimizer / Guard & Adam ($\mathrm{lr}=2\times 10^{-3}$, MSE), $\tau_{\mathrm{pred}}=500~\mu$s, EMA $\alpha=0.40$ (RMSE $=0.048$, fallback $<0.2\%$) \\
+Stage 2 & Partitioning & Multilevel METIS+KL, $N_{\mathrm{part}}=4$, $\epsilon_{\mathrm{bal}}=0.35$, $\zeta_{\mathrm{zone}}=2.8$, $\beta_c=0.85$ \\
+Stage 4 & NSGA-II (online / val.) & Online $P=24, G_{\max}=12$; Validation $P \in \{20,50,100\}, G_{\max} \in \{10,25,50\}$, $p_c=0.90$ \\
+Stage 6 & 2-Level Hysteresis & $\eta = 0.15$ ($0.12$ RL), $t_{\mathrm{cool}} = 1$--$2\,T_s$, $M_{\max}=6$, $\theta_{\mathrm{mig}}=0.75$ \\
+Stage 7 & Anti-Windup PID & $\rho_{\mathrm{target}}=0.70$, $(K_p,K_i,K_d)=(0.50,0.10,0.05)$ online; step-test $(0.90,0.36,0.32)$, $I_{\max}=0.55$ \\
+Stage 5 & PPO Policy (DWDA-RL) & Actor--Critic MLP $16\rightarrow 64\rightarrow 64\rightarrow 4$, 600 eps, batch $32$, $\epsilon_{\mathrm{clip}}=0.20$, $\gamma=0.99$, $\lambda_{\mathrm{GAE}}=0.95$, $\mathrm{lr}=3\times 10^{-4}$ \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+{\color{blue}The workload comprises five industrial task classes characterized in Fig.~\ref{fig:workload_char}: \emph{Sense} ($26\%$ share, mean execution $66.0~\mu$s, firm deadline $450~\mu$s, SIL~3), \emph{Process} ($20\%$, $280.0~\mu$s, $1020~\mu$s, SIL~2, $1.75\times$ GPU speedup), \emph{Actuate} ($20\%$, $135.0~\mu$s, $520~\mu$s, SIL~4), \emph{Monitor} ($16\%$, $46.0~\mu$s, $1200~\mu$s, SIL~1), and \emph{Control} ($18\%$, $365.0~\mu$s, $940~\mu$s, SIL~4). Arrivals follow a non-homogeneous Poisson process ($\lambda_0 = 165$~tasks/s at $N=16$) modulated by periodic SCADA scan waves, rotating zone hotspots, and $2.1\times$ event bursts. Table~\ref{tab:baselines} summarizes the seven baseline schedulers.}
+
+\begin{table}[!t]
+\centering
+\caption{Baseline Scheduling Algorithms Evaluated Against DWDA and DWDA-RL.}
+\label{tab:baselines}
+\scalebox{0.88}{
+\begin{tabular}{lp{5.8cm}}
+\toprule
+\textbf{Algorithm} & \textbf{Operational Mechanism} \\
+\midrule
+EDF Global & Centralized earliest-deadline-aware greedy dispatch over polled telemetry \\
+Static Partition & Fixed METIS zone/rack assignment without runtime migration or DVFS \\
+DQN Scheduler & Deep Q-Network~\cite{mnih2015dqn} per-task action selection trained on latency--energy reward \\
+Round Robin & Cyclic task distribution across all $N$ compute nodes ignoring locality \\
+K8s HPA & Reactive horizontal replica scaling ($5.0$~s control loop, $75\%$ CPU threshold) \\
+Least Loaded & Greedy minimum-utilization node assignment ignoring hop distance \\
+Traditional SCADA & Static master-station/cloud processing with polling bus contention \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{figure}[!t]
+\centering
+\begin{subfigure}[b]{0.48\columnwidth}
+    \includegraphics[width=\linewidth]{Images/figures/fig_1a_arrival_rate.png}
+    \caption{Task arrival rate}
+    \label{fig:arrival}
+\end{subfigure}
+\hfill
+\begin{subfigure}[b]{0.48\columnwidth}
+    \includegraphics[width=\linewidth]{Images/figures/fig_1b_exec_time_cdf.png}
+    \caption{Execution time CDF}
+    \label{fig:exec_cdf}
+\end{subfigure}
+\\[4pt]
+\begin{subfigure}[b]{0.48\columnwidth}
+    \includegraphics[width=\linewidth]{Images/figures/fig_1c_dag_complexity.png}
+    \caption{\revised{SIL deadlines \& shares}}
+    \label{fig:dag}
+\end{subfigure}
+\hfill
+\begin{subfigure}[b]{0.48\columnwidth}
+    \includegraphics[width=\linewidth]{Images/figures/fig_1d_cooccurrence.png}
+    \caption{\revised{Scan-loop coupling}}
+    \label{fig:cooccur}
+\end{subfigure}
+\caption{SCADA workload characterization: (a)~periodic scan plus event-burst arrival trace, (b)~lognormal execution-time CDFs across five task classes, (c)~\revised{firm deadline budgets and traffic shares across SIL~1--4}, and (d)~\revised{scan-loop task transition coupling matrix}.}
+\label{fig:workload_char}
+\end{figure}
+
+\subsection{\revised{End-to-End Latency, Throughput, Deadline Compliance, and Energy Efficiency}}
+\label{subsec:latency_eval}
+{\color{blue}Tables~\ref{tab:latency_stats}--\ref{tab:energy} report the unified 30-trial nominal ($1.0\times$) and overload ($2.0\times$) results across all nine configurations. Deterministic \textbf{DWDA} achieves a mean end-to-end latency of $302.2 \pm 0.7~\mu$s, median (P50) of $271.0~\mu$s, P95 of $649.6~\mu$s, and sub-millisecond P99 of $832.3 \pm 5.5~\mu$s, reducing mean latency by $30.0\%$ relative to EDF~Global ($431.9~\mu$s), $40.2\%$ relative to DQN~Scheduler ($505.2~\mu$s), $46.7\%$ relative to K8s~HPA ($567.1~\mu$s), and $78.7\%$ relative to Traditional~SCADA ($1416.6~\mu$s). Enabling PPO weight adaptation (\textbf{DWDA-RL}) on the identical workload and random seeds further reduces mean latency to $297.4 \pm 0.7~\mu$s and P99 latency to $804.1 \pm 4.2~\mu$s.}
+
+\begin{table}[!t]
+  \centering
+  \color{blue}
+  \caption{\color{blue}End-to-End Latency Statistics ($\mu$s) Across 30 Independent Trials ($T_{\mathrm{eval}} = 60$~s, $N=16$ Compute Nodes).}
+  \label{tab:latency_stats}
+  \resizebox{\columnwidth}{!}{
+  \begin{tabular}{lccccccc}
+    \toprule
+    \textbf{Algorithm} & \textbf{Mean} & \textbf{95\% CI} & \textbf{P50} & \textbf{P95} & \textbf{P99} & \textbf{P99.9} & \textbf{Red. vs. Base} \\
+    \midrule
+    \textbf{DWDA-RL (Proposed+PPO)} & \textbf{297.4} & $\pm$0.7 & \textbf{263.7} & \textbf{634.8} & \textbf{804.1} & 1133.7 & +1.6\% vs. DWDA \\
+    \textbf{DWDA (Proposed)} & \textbf{302.2} & $\pm$0.7 & \textbf{271.0} & \textbf{649.6} & \textbf{832.3} & \textbf{1133.6} & -- \\
+    EDF Global & 431.9 & $\pm$1.2 & 405.4 & 836.2 & 994.2 & 1184.5 & 30.0\% \\
+    Static Partition & 482.5 & $\pm$0.6 & 425.0 & 806.5 & 1034.8 & 1858.2 & 37.4\% \\
+    DQN Scheduler & 505.2 & $\pm$0.7 & 462.9 & 910.9 & 1158.5 & 1394.6 & 40.2\% \\
+    Round Robin & 542.2 & $\pm$0.9 & 479.6 & 1056.1 & 1327.3 & 1435.5 & 44.3\% \\
+    K8s HPA & 567.1 & $\pm$1.2 & 518.0 & 936.8 & 1066.1 & 1243.8 & 46.7\% \\
+    Least Loaded & 649.6 & $\pm$1.0 & 552.5 & 1195.3 & 1391.5 & 1474.4 & 53.5\% \\
+    Traditional SCADA & 1416.6 & $\pm$1.6 & 1395.0 & 2190.0 & 2345.7 & 2420.6 & 78.7\% \\
+    \bottomrule
+  \end{tabular}}
+\end{table}
+
+{\color{blue}Fig.~\ref{fig:latency_analysis} and Fig.~\ref{fig:tail_latency} illustrate the distributional mechanisms underlying these gains. In Fig.~\ref{fig:latency_analysis}(c), six-component decomposition confirms that DWDA eliminates reactive SDN flow-setup overhead via pre-installed OpenFlow \texttt{SELECT} groups, bounds TSN hop delay through intra-zone METIS locality, and compresses queueing and execution times via proactive LSTM hotspot avoidance and GPU-aware fog offloading for \emph{Process} tasks. Per-node latency heatmaps in Fig.~\ref{fig:tail_latency}(b) show uniform latency across edge nodes N0--N11 and fog nodes N12--N14, avoiding the localized tail spikes of Static~Partition ($1858.2~\mu$s P99.9) and cross-zone penalties of Least~Loaded ($1391.5~\mu$s P99).}
+
+\begin{figure}[!t]
+\centering
+\begin{subfigure}[b]{0.48\columnwidth}
+    \includegraphics[width=\linewidth]{Images/figures/fig_2a_latency_cdf.png}
+    \caption{Latency CDF}
+    \label{fig:lat_cdf}
+\end{subfigure}
+\hfill
+\begin{subfigure}[b]{0.48\columnwidth}
+    \includegraphics[width=\linewidth]{Images/figures/fig_2b_latency_boxplot.png}
+    \caption{Latency quartiles}
+    \label{fig:lat_box}
+\end{subfigure}
+\\[4pt]
+\begin{subfigure}[b]{0.48\columnwidth}
+    \includegraphics[width=\linewidth]{Images/figures/fig_2d_latency_breakdown.png}
+    \caption{Component breakdown}
+    \label{fig:lat_break}
+\end{subfigure}
+\hfill
+\begin{subfigure}[b]{0.48\columnwidth}
+    \includegraphics[width=\linewidth]{Images/figures/fig_2f_latency_violin.png}
+    \caption{Latency density}
+    \label{fig:lat_violin}
+\end{subfigure}
+\caption{End-to-end latency distributions ($N=16$, $1.0\times$ nominal load): (a)~empirical CDF, (b)~interquartile boxplot, (c)~six-component delay breakdown, and (d)~violin density comparison.}
+\label{fig:latency_analysis}
+\end{figure}
+
+\begin{figure}[!t]
+\centering
+\begin{subfigure}[b]{0.48\columnwidth}
+    \includegraphics[width=\linewidth]{Images/figures/fig_2e_tail_latency.png}
+    \caption{Percentile comparison}
+    \label{fig:tail}
+\end{subfigure}
+\hfill
+\begin{subfigure}[b]{0.48\columnwidth}
+    \includegraphics[width=\linewidth]{Images/figures/fig_2g_node_latency_heatmap.png}
+    \caption{Per-node latency heatmap}
+    \label{fig:node_heat}
+\end{subfigure}
+\caption{Tail-latency behavior: (a)~P50, P95, P99, and P99.9 latencies relative to the $1$~ms target, and (b)~mean latency across compute nodes N0--N15.}
+\label{fig:tail_latency}
+\end{figure}
+
+{\color{blue}Tables~\ref{tab:throughput} and~\ref{tab:dmr} together with Figs.~\ref{fig:throughput_util} and~\ref{fig:dmr_analysis} quantify firm/soft real-time deadline satisfaction and load-scaling capacity. Under nominal $1.0\times$ load ($\approx 167.5$~tasks/s offered), DWDA attains a deadline miss ratio (DMR) of $0.27\%$ ($0.121\%$ on safety-critical SIL~3--4 tasks) with $+483.7~\mu$s mean deadline slack, while DWDA-RL achieves $0.19\%$ overall DMR and $0.040\%$ critical DMR. Under a $2.0\times$ overload surge ($\approx 335$~tasks/s), SIL-stratified PID admission and proactive OpenFlow group splitting limit DMR to $0.88\%$ (DWDA) and $0.70\%$ (DWDA-RL), sustaining $334.3$--$334.7$~tasks/s timely throughput ($\mathrm{DMR} \le 5\%$), whereas EDF~Global reaches $5.30\%$ DMR ($295.2$~tasks/s max sustainable throughput), K8s~HPA reaches $13.07\%$, Least~Loaded reaches $26.88\%$, and Traditional~SCADA saturates ($98.98\%$). Jain's utilization fairness index $J(\mathbf{U})$ remains stable at $0.922$ for DWDA.}
+
+\begin{table}[!t]
+  \centering
+  \color{blue}
+  \caption{\color{blue}Maximum Sustainable Throughput ($\mathrm{DMR} \le 5\%$) and Cluster Utilization Fairness Index $J(\mathbf{U})$.}
+  \label{tab:throughput}
+  \resizebox{\columnwidth}{!}{
+  \begin{tabular}{lcccc}
+    \toprule
+    \textbf{Algorithm} & \textbf{Nom. TP (t/s)} & \textbf{Max Sust. TP (t/s)} & \textbf{Fairness $J(\mathbf{U})$} & \textbf{Max TP Gain} \\
+    \midrule
+    \textbf{DWDA-RL (Proposed+PPO)} & 167.5 & \textbf{334.7} & 0.921 & +13.4\% vs. EDF \\
+    \textbf{DWDA (Proposed)} & 167.4 & \textbf{334.3} & 0.922 & +13.2\% vs. EDF \\
+    EDF Global & 167.8 & 295.2 & 0.933 & -- \\
+    Static Partition & 167.6 & 209.0 & 0.924 & +60.0\% \\
+    Round Robin & 167.9 & 167.9 & 0.935 & +99.1\% \\
+    K8s HPA & 167.8 & 167.8 & 0.931 & +99.2\% \\
+    Least Loaded & 167.6 & 167.6 & 0.934 & +99.5\% \\
+    DQN Scheduler & 167.5 & 167.5 & \textbf{0.938} & +99.6\% \\
+    Traditional SCADA & 167.8 & $<$42.0 & 0.928 & $>$8.0$\times$ \\
+    \bottomrule
+  \end{tabular}}
+\end{table}
+
+\begin{table}[!t]
+  \centering
+  \color{blue}
+  \caption{\color{blue}Firm/Soft Real-Time Deadline Miss Ratio (DMR) Under Nominal ($1.0\times$) and Overload ($2.0\times$) Regimes.}
+  \label{tab:dmr}
+  \resizebox{\columnwidth}{!}{
+  \begin{tabular}{lcccc}
+    \toprule
+    \textbf{Algorithm} & \textbf{DMR ($1.0\times$)} & \textbf{Crit. SIL 3--4 DMR} & \textbf{DMR ($2.0\times$)} & \textbf{Mean Slack ($\mu$s)} \\
+    \midrule
+    \textbf{DWDA-RL (Proposed+PPO)} & \textbf{0.19\%} & \textbf{0.040\%} & \textbf{0.70\%} & \textbf{+489.3} \\
+    \textbf{DWDA (Proposed)} & \textbf{0.27\%} & \textbf{0.121\%} & \textbf{0.88\%} & +483.7 \\
+    EDF Global & 2.06\% & 2.213\% & 5.30\% & +354.6 \\
+    Static Partition & 2.51\% & 2.530\% & 7.09\% & +302.5 \\
+    DQN Scheduler & 6.19\% & 7.715\% & 8.14\% & +280.5 \\
+    K8s HPA & 6.78\% & 7.996\% & 13.07\% & +219.6 \\
+    Round Robin & 7.25\% & 7.577\% & 9.15\% & +243.5 \\
+    Least Loaded & 21.52\% & 25.635\% & 26.88\% & +136.9 \\
+    Traditional SCADA & 98.98\% & 98.413\% & 99.21\% & $-$630.6 \\
+    \bottomrule
+  \end{tabular}}
+\end{table}
+
+\begin{figure}[!t]
+\centering
+\begin{subfigure}[b]{0.48\columnwidth}
+    \includegraphics[width=\linewidth]{Images/figures/fig_3a_throughput_vs_load.png}
+    \caption{Timely throughput vs. load}
+    \label{fig:tp_load}
+\end{subfigure}
+\hfill
+\begin{subfigure}[b]{0.48\columnwidth}
+    \includegraphics[width=\linewidth]{Images/figures/fig_3b_cpu_util_heatmap.png}
+    \caption{Tier CPU utilization}
+    \label{fig:cpu_heat}
+\end{subfigure}
+\\[4pt]
+\begin{subfigure}[b]{0.48\columnwidth}
+    \includegraphics[width=\linewidth]{Images/figures/fig_3c_load_balance.png}
+    \caption{Fairness index $J(\mathbf{U})$}
+    \label{fig:lb_time}
+\end{subfigure}
+\hfill
+\begin{subfigure}[b]{0.48\columnwidth}
+    \includegraphics[width=\linewidth]{Images/figures/fig_3e_throughput_vs_latency.png}
+    \caption{Throughput--P99 frontier}
+    \label{fig:tp_lat}
+\end{subfigure}
+\caption{Throughput and resource utilization dynamics across $0.25\times$--$2.00\times$ load multipliers.}
+\label{fig:throughput_util}
+\end{figure}
+
+\begin{figure}[!t]
+\centering
+\begin{subfigure}[b]{0.48\columnwidth}
+    \includegraphics[width=\linewidth]{Images/figures/fig_4a_dmr_vs_load.png}
+    \caption{DMR vs. offered load}
+    \label{fig:dmr_load}
+\end{subfigure}
+\hfill
+\begin{subfigure}[b]{0.48\columnwidth}
+    \includegraphics[width=\linewidth]{Images/figures/fig_4b_dmr_by_priority.png}
+    \caption{Overall vs. SIL 3--4 DMR}
+    \label{fig:dmr_prio}
+\end{subfigure}
+\\[4pt]
+\begin{subfigure}[b]{0.48\columnwidth}
+    \includegraphics[width=\linewidth]{Images/figures/fig_4c_slack_cdf.png}
+    \caption{Deadline slack CDF}
+    \label{fig:slack}
+\end{subfigure}
+\hfill
+\begin{subfigure}[b]{0.48\columnwidth}
+    \includegraphics[width=\linewidth]{Images/figures/fig_4d_dmr_bursty.png}
+    \caption{Nominal vs. $2.0\times$ surge}
+    \label{fig:dmr_burst}
+\end{subfigure}
+\caption{Deadline compliance analysis: (a)~DMR across load multipliers, (b)~SIL~3--4 protection, (c)~deadline slack distribution, and (d)~$1.0\times$ vs. $2.0\times$ overload comparison.}
+\label{fig:dmr_analysis}
+\end{figure}
+
+{\color{blue}Table~\ref{tab:energy} and Fig.~\ref{fig:energy} report verified physical energy accounting over the exact $T_{\mathrm{eval}} = 60.0$~s post-warmup interval, satisfying $E_{\mathrm{total}} = \bar{P}_{\mathrm{sys}} \times 60.0\text{ s}$ and $e_{\mathrm{sys}} = E_{\mathrm{total}} / N_{\mathrm{comp}}$ across every row. DWDA draws $\bar{P}_{\mathrm{sys}} = 70.36$~W, corresponding to $E_{\mathrm{total}} = 70.36\text{ W} \times 60.0\text{ s} = 4.22$~kJ ($420.2$~mJ amortized cluster energy per completed task and $0.794$~mJ dynamic compute energy per task). By power-gating non-target edge nodes to DVFS state L0 while selectively boosting active hotspot nodes to L4 (Fig.~\ref{fig:energy}(d)), DWDA reduces total cluster energy by $10.2\%$ relative to EDF~Global ($78.39$~W, $4.70$~kJ) and $16.4\%$ relative to Traditional~SCADA ($84.14$~W, $5.05$~kJ).}
+
+\begin{table}[!t]
+  \centering
+  \color{blue}
+  \caption{\color{blue}Cluster Power and Energy Accounting Over the $T_{\mathrm{eval}} = 60.0$~s Evaluation Window ($E_{\mathrm{total}} = \bar{P}_{\mathrm{sys}} \times 60$~s).}
+  \label{tab:energy}
+  \resizebox{\columnwidth}{!}{
+  \begin{tabular}{lccccc}
+    \toprule
+    \textbf{Algorithm} & \textbf{Avg. $\bar{P}_{\mathrm{sys}}$ (W)} & \textbf{Total $E_{\mathrm{total}}$ (kJ)} & \textbf{Sys. E/Task (mJ)} & \textbf{Dyn. E/Task (mJ)} & \textbf{$E_{\mathrm{total}}$ Saving} \\
+    \midrule
+    \textbf{DWDA (Proposed)} & \textbf{70.36} & \textbf{4.22} & 420.2 & 0.794 & -- \\
+    \textbf{DWDA-RL (Proposed+PPO)} & 70.48 & 4.23 & \textbf{419.9} & 0.810 & $-$0.2\% \\
+    EDF Global & 78.39 & 4.70 & 465.9 & 0.735 & 10.2\% \\
+    Least Loaded & 78.43 & 4.71 & 468.1 & 0.869 & 10.3\% \\
+    K8s HPA & 83.92 & 5.04 & 500.3 & 0.632 & 16.2\% \\
+    Static Partition & 83.92 & 5.04 & 500.7 & 0.646 & 16.2\% \\
+    DQN Scheduler & 84.09 & 5.05 & 502.1 & 0.796 & 16.3\% \\
+    Round Robin & 84.10 & 5.05 & 500.9 & 0.850 & 16.3\% \\
+    Traditional SCADA & 84.14 & 5.05 & 501.6 & 0.996 & 16.4\% \\
+    \bottomrule
+  \end{tabular}}
+\end{table}
+
+\begin{figure}[!t]
+\centering
+\begin{subfigure}[b]{0.48\columnwidth}
+    \includegraphics[width=\linewidth]{Images/figures/fig_8a_energy_pareto.png}
+    \caption{Power--P99 Pareto frontier}
+    \label{fig:e_pareto}
+\end{subfigure}
+\hfill
+\begin{subfigure}[b]{0.48\columnwidth}
+    \includegraphics[width=\linewidth]{Images/figures/fig_8b_energy_per_task.png}
+    \caption{\revised{System energy per task}}
+    \label{fig:e_task}
+\end{subfigure}
+\\[4pt]
+\begin{subfigure}[b]{0.48\columnwidth}
+    \includegraphics[width=\linewidth]{Images/figures/fig_8c_power_timeseries.png}
+    \caption{60~s cluster power trace}
+    \label{fig:power_ts}
+\end{subfigure}
+\hfill
+\begin{subfigure}[b]{0.48\columnwidth}
+    \includegraphics[width=\linewidth]{Images/figures/fig_8d_dvfs_distribution.png}
+    \caption{DVFS state residency}
+    \label{fig:dvfs_dist}
+\end{subfigure}
+\caption{Energy efficiency analysis over $T_{\mathrm{eval}} = 60.0$~s: (a)~cluster power vs. P99 latency, (b)~amortized system energy per completed task, (c)~instantaneous power trace, and (d)~DVFS level residency.}
+\label{fig:energy}
+\end{figure}
+
+\subsection{\revised{Multi-Scale Scalability Analysis}}
+\label{subsec:scalability_eval}
+{\color{blue}To evaluate scalability without extrapolation ambiguity, direct empirical benchmarks are executed across five explicit topology scales separating compute nodes $N$, SDN/TSN switches $N_{\mathrm{sw}}$, and field devices $N_{\mathrm{dev}}$: \emph{Tiny} ($N=8, N_{\mathrm{sw}}=14, N_{\mathrm{dev}}=160$), \emph{Small/Nominal} ($N=16, N_{\mathrm{sw}}=28, N_{\mathrm{dev}}=500$), \emph{Medium} ($N=64, N_{\mathrm{sw}}=80, N_{\mathrm{dev}}=2{,}000$), \emph{Large} ($N=256, N_{\mathrm{sw}}=320, N_{\mathrm{dev}}=8{,}000$), and \emph{XLarge} ($N=500, N_{\mathrm{sw}}=625, N_{\mathrm{dev}}=15{,}000$). Table~\ref{tab:complexity_eval} and Fig.~\ref{fig:scalability} report the directly measured wall-clock batch scheduling decision times across all five scales and log--log regression exponents $T(N) \propto N^\alpha$.
+
+Because Stage~2 decomposes the cluster into $k = \lceil N / 4 \rceil$ bounded subgraphs, DWDA exhibits sub-linear/near-linear empirical scaling ($\alpha = 0.85, R^2 = 0.9948$), requiring $12.0~\mu$s at $N=8$, $18.1~\mu$s at $N=16$, $54.0~\mu$s at $N=64$, $199.3~\mu$s at $N=256$, and $390.0~\mu$s directly measured at $N=500$ compute nodes ($393.1~\mu$s for DWDA-RL)---over $4.8\times$ faster than EDF~Global ($1909.2~\mu$s) and $131.9\times$ faster than Traditional~SCADA ($51{,}461.8~\mu$s, $\alpha = 1.97$). Data-plane P99 latency remains sub-millisecond up to $N=256$ and reaches $1.23$~ms at $N=500$ (Fig.~\ref{fig:scalability}(b)).}
+
+\begin{table}[!t]
+  \centering
+  \color{blue}
+  \caption{\color{blue}Direct Multi-Scale Decision-Time Measurements ($\mu$s) Across $N \in \{8, 16, 64, 256, 500\}$ Compute Nodes ($N_{\mathrm{sw}} \in \{14..625\}$, $N_{\mathrm{dev}} \in \{160..15{,}000\}$).}
+  \label{tab:complexity_eval}
+  \resizebox{\columnwidth}{!}{
+  \begin{tabular}{lccccccc}
+    \toprule
+    \textbf{Algorithm} & \textbf{$N=8$} & \textbf{$N=16$} & \textbf{$N=64$} & \textbf{$N=256$} & \textbf{$N=500$ (Direct)} & \textbf{Exp. $\alpha$} & \textbf{$R^2$} \\
+    \midrule
+    \textbf{DWDA (Proposed)} & 12.0 & 18.1 & 54.0 & 199.3 & \textbf{390.0} & \textbf{0.85} & 0.9948 \\
+    \textbf{DWDA-RL (Proposed+PPO)} & 12.6 & 18.2 & 54.7 & 199.7 & 393.1 & 0.84 & 0.9938 \\
+    EDF Global & 25.8 & 49.6 & 199.7 & 900.5 & 1909.2 & 1.04 & 0.9993 \\
+    K8s HPA & 19.4 & 37.5 & 149.5 & 619.8 & 721.7 & 0.92 & 0.9889 \\
+    Least Loaded & 10.1 & 20.2 & 83.8 & 351.0 & 739.5 & 1.04 & 0.9998 \\
+    DQN Scheduler & 8.0 & 11.5 & 34.7 & 161.6 & 1200.8 & 1.13 & 0.9300 \\
+    Static Partition & 1.1 & 1.1 & 1.4 & 3.0 & 4.3 & 0.34 & 0.9008 \\
+    Round Robin & 0.7 & 0.7 & 0.9 & 1.8 & 2.9 & 0.34 & 0.9155 \\
+    Traditional SCADA & 15.4 & 55.0 & 828.1 & 13130.1 & 51461.8 & 1.97 & 0.9998 \\
+    \bottomrule
+  \end{tabular}}
+\end{table}
+
+\begin{figure}[!t]
+\centering
+\begin{subfigure}[b]{0.48\columnwidth}
+    \includegraphics[width=\linewidth]{Images/figures/fig_5a_decision_time_scaling.png}
+    \caption{Decision time vs. $N$}
+    \label{fig:dec_scale}
+\end{subfigure}
+\hfill
+\begin{subfigure}[b]{0.48\columnwidth}
+    \includegraphics[width=\linewidth]{Images/figures/fig_5b_latency_p99_scaling.png}
+    \caption{Data-plane P99 vs. $N$}
+    \label{fig:p99_scale}
+\end{subfigure}
+\\[4pt]
+\begin{subfigure}[b]{0.48\columnwidth}
+    \includegraphics[width=\linewidth]{Images/figures/fig_5d_comm_overhead_scaling.png}
+    \caption{Control-plane overhead}
+    \label{fig:comm_scale}
+\end{subfigure}
+\hfill
+\begin{subfigure}[b]{0.48\columnwidth}
+    \includegraphics[width=\linewidth]{Images/figures/fig_5f_latency_surface_3d.png}
+    \caption{P99 surface ($N \times$ load)}
+    \label{fig:lat_surface}
+\end{subfigure}
+\caption{Multi-scale scalability across $N \in \{8, 16, 64, 256, 500\}$ compute nodes: (a)~log--log batch decision time, (b)~data-plane P99 latency, (c)~control-plane bandwidth, and (d)~joint P99 surface.}
+\label{fig:scalability}
+\end{figure}
+
+\subsection{\revised{Seven-Stage Ablation, NSGA-II Multi-Objective Validation, and Closed-Loop PID Validation}}
+\label{subsec:ablation_eval}
+{\color{blue}\textbf{1) Seven-Stage Pipeline Ablation:} Table~\ref{tab:ablation} and Fig.~\ref{fig:ablation} evaluate disabling each individual pipeline stage across the exact same 30 nominal seeds ($1000$--$1029$) as Tables~\ref{tab:latency_stats}--\ref{tab:energy}. Removing Stage~1 LSTM prediction causes the steepest deadline degradation (P99 jumping $+119.1\%$ from $832.3~\mu$s to $1823.5~\mu$s and DMR rising from $0.27\%$ to $8.03\%$) because lagged telemetry assigns rising flows onto surging scan nodes. Disabling Stage~6 migration increases P99 by $+32.2\%$ ($1100.1~\mu$s) and DMR to $1.52\%$; replacing Stage~2 dynamic SCADA-coupled partitioning with static uncoupled partitions raises mean latency by $+22.4\%$ ($370.0~\mu$s) and DMR to $1.28\%$; omitting Stage~3 candidate filtering pollutes NSGA-II populations with remote cross-zone/cloud nodes (P99 $+17.1\%$, DMR $0.80\%$); replacing Stages~4--5 NSGA-II + knee selection with scalar greedy increases mean latency by $+11.5\%$ ($337.0~\mu$s); and disabling Stage~7 PID feedback forfeits idle-node DVFS gating, increasing average cluster power by $+12.5\%$ ($79.16$~W vs. $70.36$~W).}
+
+\begin{table}[!t]
+  \centering
+  \color{blue}
+  \caption{\color{blue}Seven-Stage Ablation Study Across 30 Paired Trials ($N=16$, $1.0\times$ Load, Exact Match to Main Benchmark).}
+  \label{tab:ablation}
+  \resizebox{\columnwidth}{!}{
+  \begin{tabular}{lccccc}
+    \toprule
+    \textbf{Configuration Variant} & \textbf{Mean ($\mu$s)} & \textbf{P99 ($\mu$s)} & \textbf{DMR (\%)} & \textbf{Power (W)} & \textbf{$\Delta$ Metric Impact} \\
+    \midrule
+    \textbf{DWDA-RL (w/ PPO Stage 5)} & \textbf{297.4} & \textbf{804.1} & \textbf{0.19} & 70.48 & $-$3.4\% P99 vs. DWDA \\
+    \textbf{Full DWDA (All 7 Stages)} & 302.2 & 832.3 & 0.27 & \textbf{70.36} & Reference Baseline \\
+    w/o Stage 1 (No LSTM Pred.) & 458.1 & 1823.5 & 8.03 & 67.92 & +119.1\% P99, +7.76\% DMR \\
+    w/o Stage 2 (No Dyn. Part.) & 370.0 & 992.6 & 1.28 & 72.71 & +22.4\% Mean, +19.3\% P99 \\
+    w/o Stage 3 (No Cand. Filter) & 307.6 & 974.3 & 0.80 & 70.99 & +17.1\% P99, +0.53\% DMR \\
+    w/o Stage 4--5 (No NSGA-II) & 337.0 & 883.6 & 0.37 & 70.61 & +11.5\% Mean, +6.2\% P99 \\
+    w/o Stage 6 (No Migration) & 353.7 & 1100.1 & 1.52 & 66.41 & +32.2\% P99, $-$0.014 LB \\
+    w/o Stage 7 (No PID Control) & 301.5 & 830.1 & 0.25 & 79.16 & +12.5\% Power (+0.53~kJ) \\
+    \bottomrule
+  \end{tabular}}
+\end{table}
+
+\begin{figure}[!t]
+\centering
+\begin{subfigure}[b]{0.48\columnwidth}
+    \includegraphics[width=\linewidth]{Images/figures/fig_6a_ablation_latency.png}
+    \caption{Mean \& P99 latency}
+    \label{fig:abl_lat}
+\end{subfigure}
+\hfill
+\begin{subfigure}[b]{0.48\columnwidth}
+    \includegraphics[width=\linewidth]{Images/figures/fig_6d_ablation_radar.png}
+    \caption{Multi-metric radar}
+    \label{fig:abl_radar}
+\end{subfigure}
+\caption{Seven-stage ablation results: (a)~mean and P99 latency degradation upon removing individual stages, and (b)~normalized five-axis radar profile.}
+\label{fig:ablation}
+\end{figure}
+
+{\color{blue}\textbf{2) Dedicated NSGA-II Convergence, Sensitivity, and Selection Validation:} To validate Stages~4--5 independently, a 20-task multi-zone scheduling benchmark evaluates 4-objective Hypervolume (HV, reference point $[1.8, 1.8, 1.2, 1.0]$) across population sizes $P \in \{20, 50, 100\}$ and generation budgets $G_{\max} \in \{10, 25, 50\}$, alongside five Pareto/scalar selection rules (Table~\ref{tab:nsga2_val} and Fig.~\ref{fig:nsga2_pid}(a)--(b)). HV increases monotonically from $0.932 \pm 0.074$ ($P=20, G_{\max}=10$, $4.82$~ms) to $1.531 \pm 0.076$ ($P=100, G_{\max}=50$, $128.82$~ms), confirming well-behaved Pareto front expansion while justifying the partitioned online budget ($P=24, G_{\max}=12$) for sub-millisecond control-plane execution. Among selection rules (Table~\ref{tab:nsga2_val}, bottom), NSGA-II + Knee-Point achieves the lowest latency-to-deadline ratio ($f_1 = 0.657$, vs. $0.698$ for Latency-Greedy due to co-placement contention and $0.806$ for Energy-Greedy) and the lowest utilization imbalance ($\mathrm{CV} = 0.109$, vs. $0.169$--$0.236$ for scalar greedy heuristics).
+
+\textbf{3) Dedicated Closed-Loop PID Disturbance and Anti-Windup Validation:} To validate Stage~7 independently, a second-order closed-loop partition queue plant initialized at $\rho_{\mathrm{target}} = 0.70$ is subjected to a sustained $1.85\times$ step load surge over $t \in [30, 75)$~s followed by surge release at $t = 75$~s across five feedback controllers (Table~\ref{tab:pid_val} and Fig.~\ref{fig:nsga2_pid}(c)--(d)). Open-Loop operation saturates at $0.980$ utilization ($40.0\%$ overshoot), incurring $5.04\%$ overall DMR and $5.161\%$ safety-critical SIL~3--4 DMR. P-Only control exhibits persistent steady-state offset ($\mathrm{MAE} = 0.058$, $31.0\%$ overshoot, $0.076\%$ critical DMR), while PI-Only exhibits underdamped overshoot ($29.5\%$, $11.0$~s recovery). Crucially, comparing Anti-Windup PID against unclamped PID confirms that integral clamping ($I_{\max} = 0.55$) cuts post-surge recovery settling time by $58.5\%$ (from $20.5$~s to $8.5$~s) and halves surge DMR ($0.51\%$ vs. $1.06\%$) while maintaining $0.000\%$ safety-critical SIL~3--4 deadline misses.}
+
+\begin{table}[!t]
+  \centering
+  \color{blue}
+  \caption{\color{blue}Stage 4--5 NSGA-II Hypervolume Sensitivity and Selection-Rule Validation (20-Task Multi-Zone Benchmark).}
+  \label{tab:nsga2_val}
+  \resizebox{\columnwidth}{!}{
+  \begin{tabular}{lccccc}
+    \toprule
+    \textbf{NSGA-II Setting / Rule} & \textbf{HV ($\mu \pm \sigma$)} & \textbf{Lat. Ratio $f_1$} & \textbf{Energy (mJ)} & \textbf{Imbal. CV} & \textbf{Time (ms)} \\
+    \midrule
+    $P=20,\; G_{\max}=10$ & $0.932 \pm 0.074$ & 0.648 & 0.473 & 0.112 & 4.82 \\
+    $P=20,\; G_{\max}=25$ & $1.064 \pm 0.134$ & 0.665 & 0.488 & 0.109 & 11.01 \\
+    $P=50,\; G_{\max}=25$ & $1.232 \pm 0.066$ & 0.660 & 0.500 & 0.106 & 24.65 \\
+    $P=50,\; G_{\max}=50$ & $1.400 \pm 0.091$ & 0.664 & 0.504 & 0.105 & 48.23 \\
+    $P=100,\; G_{\max}=50$ & $\mathbf{1.531 \pm 0.076}$ & \textbf{0.651} & 0.494 & \textbf{0.105} & 128.82 \\
+    \midrule
+    \textbf{NSGA-II + Knee-Point (DWDA)} & -- & \textbf{0.657} & 0.485 & \textbf{0.109} & 24.65 \\
+    NSGA-II + Equal Weights & -- & 0.721 & 0.322 & 0.135 & 24.65 \\
+    Latency-Greedy Scalar & -- & 0.698 & 0.548 & 0.169 & 0.12 \\
+    Energy-Greedy Scalar & -- & 0.806 & \textbf{0.281} & 0.236 & 0.11 \\
+    Random Feasible & -- & 0.979 & 0.486 & 0.197 & 0.05 \\
+    \bottomrule
+  \end{tabular}}
+\end{table}
+
+\begin{table}[!t]
+  \centering
+  \color{blue}
+  \caption{\color{blue}Stage 7 Closed-Loop PID Step-Surge ($t \in [30,75)$~s) and Anti-Windup Recovery Validation ($\rho_{\mathrm{target}}=0.70$).}
+  \label{tab:pid_val}
+  \resizebox{\columnwidth}{!}{
+  \begin{tabular}{lcccccc}
+    \toprule
+    \textbf{Feedback Controller} & \textbf{Peak $\rho$} & \textbf{Overshoot} & \textbf{Settle (s)} & \textbf{Track MAE} & \textbf{Surge DMR} & \textbf{Crit. DMR} \\
+    \midrule
+    \textbf{Anti-Windup PID (Proposed)} & \textbf{0.868} & \textbf{24.0\%} & \textbf{8.5} & \textbf{0.030} & \textbf{0.51\%} & \textbf{0.000\%} \\
+    PID w/o Anti-Windup & 0.868 & 24.0\% & 20.5 & 0.049 & 1.06\% & 0.000\% \\
+    PI-Only Control ($K_d=0$) & 0.906 & 29.5\% & 11.0 & 0.030 & 0.50\% & 0.000\% \\
+    P-Only Control ($K_i,K_d=0$) & 0.917 & 31.0\% & 2.5* & 0.058 & 0.82\% & 0.076\% \\
+    Open-Loop (No Feedback) & 0.980 & 40.0\% & 4.5* & 0.108 & 5.04\% & 5.161\% \\
+    \bottomrule
+    \multicolumn{7}{l}{\footnotesize *P-Only and Open-Loop fail to reject the disturbance during $[30,75)$~s (steady-state $\rho \ge 0.86$).}
+  \end{tabular}}
+\end{table}
+
+\begin{figure}[!t]
+\centering
+\begin{subfigure}[b]{0.48\columnwidth}
+    \includegraphics[width=\linewidth]{Images/figures/fig_7a_nsga2_hv_convergence.png}
+    \caption{\revised{NSGA-II HV convergence}}
+    \label{fig:nsga_hv}
+\end{subfigure}
+\hfill
+\begin{subfigure}[b]{0.48\columnwidth}
+    \includegraphics[width=\linewidth]{Images/figures/fig_7b_nsga2_pareto_front.png}
+    \caption{\revised{Pareto selection rules}}
+    \label{fig:nsga_sel}
+\end{subfigure}
+\\[4pt]
+\begin{subfigure}[b]{0.48\columnwidth}
+    \includegraphics[width=\linewidth]{Images/figures/fig_7c_pid_step_response.png}
+    \caption{\revised{PID step-surge tracking}}
+    \label{fig:pid_step}
+\end{subfigure}
+\hfill
+\begin{subfigure}[b]{0.48\columnwidth}
+    \includegraphics[width=\linewidth]{Images/figures/fig_7d_pid_dmr_admission.png}
+    \caption{\revised{Controller surge DMR}}
+    \label{fig:pid_dmr}
+\end{subfigure}
+\caption{\revised{Dedicated module-level validations: (a)~Stage~4 NSGA-II Hypervolume convergence across population sizes, (b)~Stage~5 knee-point vs. scalar selection rules, (c)~Stage~7 closed-loop PID utilization tracking and anti-windup recovery under a $1.85\times$ step surge, and (d)~overall vs. SIL~3--4 surge DMR across controller variants.}}
+\label{fig:nsga2_pid}
+\end{figure}
+
+\subsection{\revised{PPO Convergence, Cross-Scenario Generalization, and Statistical Significance}}
+\label{subsec:rl_eval}
+{\color{blue}\textbf{1) PPO Convergence and Unified Configuration Comparison:} Fig.~\ref{fig:rl_conv} shows the 600-episode training trajectory of the Stage~5 PPO weight-adaptation agent alongside the standalone DQN~Scheduler baseline, and Table~\ref{tab:rl_converged} compares \textbf{DWDA-RL}, \textbf{DWDA (no RL)}, \textbf{EDF~Global}, and \textbf{DQN~Scheduler} on the \emph{exact same 30-trial nominal Mixed~CPS benchmark} reported in Tables~\ref{tab:latency_stats}--\ref{tab:ablation}. PPO converges smoothly within $\approx 350$--$450$ episodes as Gaussian policy entropy anneals (Fig.~\ref{fig:rl_conv}(a)--(b)). On the 30-trial evaluation suite, DWDA-RL improves upon deterministic DWDA (no RL) by reducing P50 latency from $271.0~\mu$s to $263.7~\mu$s, P99 latency from $832.3~\mu$s to $804.1~\mu$s ($-28.2~\mu$s, paired $p = 9.07\times 10^{-9}$, Cohen's $d = 2.16$), and nominal DMR from $0.27\%$ to $0.19\%$ ($-28.1\%$ relative reduction, $p = 6.07\times 10^{-5}$), while outperforming the standalone DQN~Scheduler by $30.6\%$ in P99 latency and $32.6\times$ in DMR.}
+
+\begin{table}[!t]
+  \centering
+  \color{blue}
+  \caption{\color{blue}Unified 30-Trial Comparison of RL-Augmented DWDA-RL, Deterministic DWDA (No RL), and Learning/Real-Time Baselines ($N=16$, $1.0\times$ Load).}
+  \label{tab:rl_converged}
+  \resizebox{\columnwidth}{!}{
+  \begin{tabular}{lccccc}
+    \toprule
+    \textbf{Configuration} & \textbf{Mean ($\mu$s)} & \textbf{P50 ($\mu$s)} & \textbf{P99 ($\mu$s)} & \textbf{DMR ($1.0\times$)} & \textbf{Power (W)} \\
+    \midrule
+    \textbf{DWDA-RL (Stage 5 PPO)} & \textbf{297.4} & \textbf{263.7} & \textbf{804.1} & \textbf{0.19\%} & 70.48 \\
+    \textbf{DWDA (Stage 5 Knee, No RL)} & 302.2 & 271.0 & 832.3 & 0.27\% & \textbf{70.36} \\
+    EDF Global (Heuristic) & 431.9 & 405.4 & 994.2 & 2.06\% & 78.39 \\
+    DQN Scheduler (Pure DRL) & 505.2 & 462.9 & 1158.5 & 6.19\% & 84.09 \\
+    \bottomrule
+  \end{tabular}}
+\end{table}
+
+\begin{figure}[!t]
+\centering
+\begin{subfigure}[b]{0.48\columnwidth}
+    \includegraphics[width=\linewidth]{Images/figures/fig_9a_reward_curve.png}
+    \caption{Training reward curve}
+    \label{fig:reward}
+\end{subfigure}
+\hfill
+\begin{subfigure}[b]{0.48\columnwidth}
+    \includegraphics[width=\linewidth]{Images/figures/fig_9b_exploration_decay.png}
+    \caption{Entropy / $\varepsilon$ decay}
+    \label{fig:explore}
+\end{subfigure}
+\\[4pt]
+\begin{subfigure}[b]{0.48\columnwidth}
+    \includegraphics[width=\linewidth]{Images/figures/fig_9c_latency_over_episodes.png}
+    \caption{Episode P99 convergence}
+    \label{fig:lat_episodes}
+\end{subfigure}
+\hfill
+\begin{subfigure}[b]{0.48\columnwidth}
+    \includegraphics[width=\linewidth]{Images/figures/fig_9d_rl_comparison.png}
+    \caption{30-trial test comparison}
+    \label{fig:rl_compare}
+\end{subfigure}
+\caption{Reinforcement learning convergence and test performance: (a)~smoothed return over 600 episodes, (b)~PPO entropy and DQN $\varepsilon$ schedules, (c)~training P99 latency, and (d)~consistent 30-trial evaluation.}
+\label{fig:rl_conv}
+\end{figure}
+
+{\color{blue}\textbf{2) Cross-Scenario Generalization:} Table~\ref{tab:scenarios} and Fig.~\ref{fig:scenario} evaluate generalization across four cyber-physical workload profiles: \emph{Robotic Arm} ($0.80\times$ tighter deadlines, $180$~Hz), \emph{Smart Grid} (substation telemetry/protection mix, $162$~Hz), \emph{AMR Fleet} (compute-heavy perception/Process share, $156$~Hz), and \emph{Mixed CPS} ($165$~Hz). DWDA-RL and DWDA consistently secure Ranks~1.0 and~2.0 across every scenario, maintaining sub-millisecond P99 latency ($661.1$--$809.0~\mu$s for DWDA-RL; $680.5$--$840.6~\mu$s for DWDA) and $\le 0.31\%$ DMR even in \emph{Robotic Arm} where EDF~Global reaches $17.63\%$ DMR.}
+
+\begin{table}[!t]
+  \centering
+  \color{blue}
+  \caption{\color{blue}Cross-Scenario Performance: P99 Latency ($\mu$s) and Deadline Miss Ratio (\%) Across Four Industrial CPS Workloads.}
+  \label{tab:scenarios}
+  \resizebox{\columnwidth}{!}{
+  \begin{tabular}{lccccccccc}
+    \toprule
+    & \multicolumn{2}{c}{\textbf{Robotic Arm}} & \multicolumn{2}{c}{\textbf{Smart Grid}} & \multicolumn{2}{c}{\textbf{AMR Fleet}} & \multicolumn{2}{c}{\textbf{Mixed CPS}} & \\
+    \cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}\cmidrule(lr){8-9}
+    \textbf{Algorithm} & \textbf{P99} & \textbf{DMR} & \textbf{P99} & \textbf{DMR} & \textbf{P99} & \textbf{DMR} & \textbf{P99} & \textbf{DMR} & \textbf{Avg. Rank} \\
+    \midrule
+    \textbf{DWDA-RL} & \textbf{661.1} & \textbf{0.22\%} & \textbf{730.6} & \textbf{0.16\%} & \textbf{796.5} & \textbf{0.21\%} & \textbf{809.0} & \textbf{0.21\%} & \textbf{1.0} \\
+    \textbf{DWDA} & 680.5 & 0.24\% & 752.0 & 0.20\% & 813.0 & 0.28\% & 840.6 & 0.31\% & 2.0 \\
+    EDF Global & 854.7 & 17.63\% & 917.9 & 5.12\% & 982.7 & 3.00\% & 994.1 & 2.03\% & 3.5 \\
+    Static Partition & 803.1 & 34.75\% & 914.1 & 4.99\% & 1052.1 & 3.17\% & 1038.6 & 2.54\% & 3.8 \\
+    K8s HPA & 926.5 & 49.38\% & 992.4 & 19.66\% & 1054.1 & 11.05\% & 1067.1 & 6.71\% & 5.0 \\
+    DQN Scheduler & 1081.8 & 34.55\% & 1112.2 & 16.69\% & 1156.3 & 9.18\% & 1155.9 & 6.13\% & 6.0 \\
+    Round Robin & 1270.9 & 31.45\% & 1305.7 & 9.63\% & 1348.1 & 8.44\% & 1329.0 & 7.26\% & 7.0 \\
+    Least Loaded & 1348.0 & 59.11\% & 1368.3 & 36.96\% & 1398.7 & 27.00\% & 1390.8 & 21.53\% & 8.0 \\
+    Trad. SCADA & 2303.6 & 99.93\% & 2328.0 & 99.41\% & 2353.1 & 99.23\% & 2345.1 & 99.00\% & 9.0 \\
+    \bottomrule
+  \end{tabular}}
+\end{table}
+
+\begin{figure}[!t]
+\centering
+\begin{subfigure}[b]{0.48\columnwidth}
+    \includegraphics[width=\linewidth]{Images/figures/fig_10a_scenario_radar.png}
+    \caption{Latency-efficiency radar}
+    \label{fig:sc_radar}
+\end{subfigure}
+\hfill
+\begin{subfigure}[b]{0.48\columnwidth}
+    \includegraphics[width=\linewidth]{Images/figures/fig_10c_rank_heatmap.png}
+    \caption{P99 rank heatmap}
+    \label{fig:rank_heat}
+\end{subfigure}
+\caption{Cross-scenario generalization across four industrial CPS profiles: (a)~normalized latency efficiency radar, and (b)~P99 latency rank heatmap.}
+\label{fig:scenario}
+\end{figure}
+
+{\color{blue}\textbf{3) Paired Statistical Significance:} Table~\ref{tab:significance} and Fig.~\ref{fig:stats} report paired hypothesis tests comparing deterministic DWDA against all seven baselines across the $n = 30$ seeded trials using Holm--Bonferroni-adjusted paired $t$-tests and non-parametric Wilcoxon signed-rank tests. Every pairwise comparison is statistically significant ($p_{\mathrm{Holm}} \le 2.91\times 10^{-48}$, $p_{\mathrm{Wilcoxon}} = 1.30\times 10^{-8}$) with large standardized effect sizes ($d \in [49.81, 340.04]$ for mean latency and $d \in [10.92, 140.42]$ for P99 latency).}
+
+\begin{table}[!t]
+  \centering
+  \color{blue}
+  \caption{\color{blue}Paired Statistical Significance of Deterministic DWDA vs. All Seven Baselines ($n=30$, Holm--Bonferroni Corrected).}
+  \label{tab:significance}
+  \resizebox{\columnwidth}{!}{
+  \begin{tabular}{lcccccc}
+    \toprule
+    \textbf{Baseline} & \textbf{$\Delta$ Mean ($\mu$s)} & \textbf{95\% CI ($\mu$s)} & \textbf{Paired $p_{\mathrm{Holm}}$} & \textbf{Wilcoxon $p$} & \textbf{Mean $d$} & \textbf{P99 $d$} \\
+    \midrule
+    EDF Global & +129.8 & [128.5, 131.0] & $2.91\!\times\!10^{-48}$ & $1.30\!\times\!10^{-8}$ & 49.81 & 13.34 \\
+    Static Partition & +180.3 & [179.4, 181.3] & $4.62\!\times\!10^{-55}$ & $1.30\!\times\!10^{-8}$ & 102.68 & 10.92 \\
+    DQN Scheduler & +203.0 & [201.9, 204.1] & $6.02\!\times\!10^{-55}$ & $1.30\!\times\!10^{-8}$ & 105.14 & 19.09 \\
+    Round Robin & +240.0 & [239.1, 241.0] & $2.37\!\times\!10^{-58}$ & $1.30\!\times\!10^{-8}$ & 112.56 & 40.37 \\
+    K8s HPA & +264.9 & [263.5, 266.3] & $6.02\!\times\!10^{-55}$ & $1.30\!\times\!10^{-8}$ & 100.33 & 20.46 \\
+    Least Loaded & +347.5 & [346.2, 348.8] & $5.17\!\times\!10^{-59}$ & $1.30\!\times\!10^{-8}$ & 152.52 & 51.84 \\
+    Trad. SCADA & +1114.4 & [1112.6, 1116.3] & $3.64\!\times\!10^{-69}$ & $1.30\!\times\!10^{-8}$ & 340.04 & 140.42 \\
+    \bottomrule
+  \end{tabular}}
+\end{table}
+
+\begin{figure}[!t]
+\centering
+\begin{subfigure}[b]{0.48\columnwidth}
+    \includegraphics[width=\linewidth]{Images/figures/fig_11a_forest_plot.png}
+    \caption{Paired $\Delta$Mean forest plot}
+    \label{fig:forest}
+\end{subfigure}
+\hfill
+\begin{subfigure}[b]{0.48\columnwidth}
+    \includegraphics[width=\linewidth]{Images/figures/fig_11b_effect_sizes.png}
+    \caption{Mean \& P99 Cohen's $d$}
+    \label{fig:effect}
+\end{subfigure}
+\caption{Statistical significance across $n=30$ paired trials: (a)~mean latency reduction with $95\%$ confidence intervals, and (b)~Cohen's $d$ effect sizes.}
+\label{fig:stats}
+\end{figure}
+
+\subsection{\revised{Limitations and Practical Deployment Considerations}}
+\label{subsec:limitations}
+{\color{blue}Several scope boundaries and engineering considerations merit explicit discussion when interpreting the simulation findings:
+\begin{enumerate}
+\item \textbf{Firm/Soft vs. Hard Real-Time Guarantees:} Although DWDA achieves low nominal deadline miss ratios ($0.27\%$ for DWDA and $0.19\%$ for DWDA-RL, with $0.040\%$--$0.121\%$ on SIL~3--4 tasks), stochastic task arrivals, lognormal execution variance, and shared queue contention preclude strict zero-miss \emph{hard} real-time certification. Accordingly, DWDA targets \emph{firm and soft real-time} supervisory, edge-analytics, and closed-loop coordination workloads, whereas ultra-safety-critical hardware interlocks requiring provable worst-case execution time (WCET) bounds should remain pinned to dedicated local safety PLCs.
+\item \textbf{Discrete-Event Simulation vs. Hardware-in-the-Loop Validation:} While the SimPy testbed models IEEE~802.1Qbv gate wait, OpenFlow group tables, M/G/1 contention, and CMOS DVFS power curves at microsecond resolution, physical deployments introduce RTOS interrupt jitter, PCIe/NIC DMA variance, PTP clock-synchronization drift~\cite{karami2026securing}, and P4/OpenFlow TCAM rule-update delays. Hardware-in-the-loop validation over physical TSN switches and IEC~61131-3 soft-PLCs is an essential next step prior to plant-floor rollout.
+\item \textbf{Stateful Migration and Model Distribution Shift:} Stage~6 bounds state-transfer overhead for compact PLC/controller state blocks ($8$--$32$~KB); tasks maintaining multi-megabyte stateful buffers (e.g., video inspection caches) remain pinned by the scan-slack guard in~\eqref{eq:hysteresis}. Similarly, while the EMA guard and deterministic knee-point selector ensure safe fallback if LSTM or PPO encounters non-stationary cyber-induced traffic shifts, online drift detection is recommended.
+\item \textbf{Architectural Alignment vs. Formal Standards Certification:} Enforcing IEC~62443 zone residency in Stage~3, mTLS control channels, and SIL-stratified admission in Stage~7 provides \emph{architectural alignment} with NIST SP~800-82r3~\cite{stouffer2023guide} and IEC~62443-2-1:2024~\cite{iec62443_2_1}, rather than formal compliance certification, which additionally requires organizational risk assessment, cryptographic key lifecycle auditing, and physical tamper controls.
+\end{enumerate}}
+
+\section{Conclusion}
+\label{sec:conclusion}
+{\color{blue}This paper presented DWDA, a two-timescale dynamic workload distribution framework for software-defined SCADA systems that decouples periodic seven-stage control-plane optimization from line-rate OpenFlow/P4 data-plane forwarding. By coordinating sliding-window LSTM load prediction, SCADA scan- and zone-coupled multilevel graph partitioning, IEC~62443 and SIL feasibility filtering, four-objective NSGA-II optimization, knee-point or optional PPO-guided selection (DWDA-RL), two-level scan-slack-guarded hysteresis migration, and SIL-stratified anti-windup PID regulation, the framework jointly addresses tail latency, firm/soft real-time deadline satisfaction, cluster energy efficiency, and operational stability. Across 30 independent SimPy discrete-event trials spanning four industrial CPS scenarios and five topology scales up to $N = 500$ compute nodes ($625$ SDN/TSN switches and $15{,}000$ field devices), deterministic DWDA achieved $302.2~\mu$s mean latency, $832.3~\mu$s P99 latency, $0.27\%$ nominal deadline miss ratio, $70.36$~W average cluster power ($4.22$~kJ over $60$~s), and $O(N^{0.85})$ decision-time scaling ($390.0~\mu$s at $N=500$), while DWDA-RL further reduced P99 latency to $804.1~\mu$s and deadline misses to $0.19\%$. Future work will validate DWDA on a hardware-in-the-loop P4Runtime/IEEE~802.1Qbv testbed with containerized IEC~61131-3 soft-PLCs.}
+
+\bibliographystyle{IEEEtran}
+\bibliography{newref}
+
+\begin{IEEEbiography}[{\includegraphics[width=1in,height=1.2in,clip,keepaspectratio]{Images/Love_New_Photo.png}}]{Love Allen Chijioke Ahakonye}
+(Senior Member, IEEE) received the B.Sc. degree in mathematics/computer science from the University of Port Harcourt, Port Harcourt, Rivers, Nigeria, in 2001, the M.Sc. degree in information technology from the Federal University of Technology, Owerri, Imo, Nigeria, in 2016, and the Ph.D. degree in IT convergence engineering from the Networked System Laboratory (NSLab), Department of IT Convergence Engineering, Kumoh National Institute of Technology, Gumi, Gyeongsang, South Korea, in 2024. In 2017, she briefly worked as a Logistics Superintendent with Nigerian Petroleum Development Company until 2019, Benin, Edo, Nigeria. She is a Post-Doctoral Fellow at the ICT Convergence Research Center (ICT-CRC) and NSLab, Kumoh National Institute of Technology, Gumi, Gyeongsang, South Korea, where she has been conducting research since February 2024. She has over a decade of experience in the Nigerian oil and gas sector as a Network and System Administrator from 2002 to 2016. She is also a Post-Doctoral Researcher at ICT-CRC, Kumoh National Institute of Technology, Gumi. Her research interests are artificial intelligence (AI) applications to the Internet of Things (IoT) and Industrial IoT, supervisory control and data acquisition (SCADA), and industrial control systems (ICSs) for intrusion/anomaly detection, cybersecurity, fault detection, XAI, and manufacturing execution systems. Dr. Ahakonye is a member of the Computer Professionals Registration Council of Nigeria (CPN).
+\end{IEEEbiography}
+
+\begin{IEEEbiography}[{\includegraphics[width=1in,height=1.25in,clip,keepaspectratio]{Images/collins11.png}}]{Collins Izuchukwu Okafor}
+received his B.Eng. in Mechatronics Engineering from the Federal University of Technology, Owerri, Nigeria, in 2022. He is currently pursuing an M.Sc. in IT Convergence Engineering at Kumoh National Institute of Technology, Gumi, South Korea, as a research student in the Networked Systems Laboratory. His work focuses on post-quantum cryptographic solutions and blockchain-enhanced trust and privacy for IoT and V2X communications, including continuous-variable quantum key distribution, reinforcement learning--based traffic obfuscation, and federated learning for robotic networks. He serves as a Bitcoin/Lightning Fellow at Btrust Builders and has held software engineering roles at Jaffa Technologies, ChitHub Company Limited, and Deep Technologies Limited.
+\end{IEEEbiography}
+
+\begin{IEEEbiography}[{\includegraphics[width=1in,height=1.25in,clip,keepaspectratio]{Images/Dong.png.jpg}}]{Dong-Seong Kim (SM'14)}
+received his Ph.D. degree in Electrical and Computer Engineering from Seoul National University, Seoul, Korea, in 2003. From 1994 to 2003, he worked as a full-time researcher at the ERC-ACI at Seoul National University. From March 2003 to February 2005, he served as a postdoctoral researcher at the Wireless Network Laboratory in the School of Electrical and Computer Engineering at Cornell University, NY. Between 2007 and 2009, he was a visiting professor in the Department of Computer Science at the University of California, Davis, CA. He served as Dean of IACF from 2019 to 2022. He is currently a Professor in the Department of IT Convergence Engineering at the School of Electronic Engineering, Kumoh National Institute of Technology, Gumi, South Korea. He is also the director of the KIT Convergence Research Institute and the ICT Convergence Research Center (ITRC and NRF advanced research center program), supported by the Korean government at Kumoh National Institute of Technology, and the director of NSLab Co., Ltd. He is a senior member of IEEE and ACM. His primary research interests include real-time IoT and smart platforms, industrial wireless control networks, networked embedded systems, Fieldbus, metaverse, and blockchain.
+\end{IEEEbiography}
+
+\end{document}
